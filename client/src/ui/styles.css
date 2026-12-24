@@ -7955,6 +7955,7 @@ html.is-replay #world {
 }
 
 .ui-day__table--defs tbody th {
+  min-width: 220px;
   max-width: 340px;
   white-space: normal;
 }

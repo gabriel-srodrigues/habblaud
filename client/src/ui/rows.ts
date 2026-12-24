@@ -6,7 +6,7 @@ import type { AccountInfo, AgentInfo } from '../../../shared/types';
 import { createAvatar, updateAvatar, type AvatarSize } from './avatar';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
 import { formatDuration } from './format';
-import { activityFallback, agentNameTip, shellLine, shellWaitIn, statusLabel } from './model';
+import { activityFallback, agentNameTip, agentTags, shellLine, shellWaitIn, statusLabel } from './model';
 import { replyActivity } from './reply';
 import {
   createAccountChip,
@@ -32,6 +32,7 @@ interface RowRefs {
   task: HTMLElement;
   /** Há quanto tempo está ocioso (no lugar do "Principal"). */
   since: HTMLElement;
+  tags: HTMLElement;
   size: AvatarSize;
 }
 
@@ -46,16 +47,17 @@ export function createAgentRow(agent: AgentInfo, onPick: (id: string) => void, s
   const activity = createActivityLine();
   const task = h('span', { class: 'ui-agent__task', hidden: true });
   const since = h('span', { class: 'ui-agent__since', hidden: true });
+  const tags = h('span', { class: 'ui-agent__tags', hidden: true });
   const row = h(
     'button',
     { class: 'ui-agent', type: 'button' },
     avatar,
-    h('span', { class: 'ui-agent__main' }, h('span', { class: 'ui-agent__top' }, name, chip, since, role), task, activity),
+    h('span', { class: 'ui-agent__main' }, h('span', { class: 'ui-agent__top' }, name, chip, tags, since, role), task, activity),
     dot,
   );
   row.dataset.id = agent.id;
   row.addEventListener('click', () => onPick(row.dataset.id!));
-  refs.set(row, { avatar, name, chip, role, dot, activity, task, since, size });
+  refs.set(row, { avatar, name, chip, role, dot, activity, task, since, tags, size });
   return row;
 }
 
@@ -82,6 +84,11 @@ export function updateAgentRow(
   r.name.classList.toggle('ui-agent__name--profile', !!agent.codexProfileName);
   updateAccountChip(r.chip, account, agent.account, agent.provider);
   updateRoleBadge(r.role, agent);
+  const tags = agentTags(agent);
+  setText(r.tags, tags.map((t) => t.icon).join(''));
+  setTitle(r.tags, tags.map((t) => t.label).join(' · '));
+  setAttr(r.tags, 'aria-hidden', 'true');
+  setHidden(r.tags, !tags.length);
   const title = agent.title?.trim() ?? '';
   setText(r.task, title);
   setTitle(r.task, title);
@@ -109,6 +116,6 @@ export function updateAgentRow(
   setAttr(
     row,
     'aria-label',
-    `${agentNameTip(agent)}, ${agent.kind === 'main' ? tr('agente principal') : agent.codexProfileName ? tr('Subagente') : tr('subagente {0}', [agent.role])}, ${account?.name ?? agent.account}${agent.provider === 'codex' ? ' (Codex)' : ''}${agent.provider === 'grok' ? ' (Grok Build)' : ''}, ${statusLabel(status)}${doing ? `: ${doing}` : ''}`,
+    `${agentNameTip(agent)}, ${agent.kind === 'main' ? tr('agente principal') : agent.codexProfileName ? tr('Subagente') : tr('subagente {0}', [agent.role])}, ${account?.name ?? agent.account}${agent.provider === 'codex' ? ' (Codex)' : ''}${agent.provider === 'grok' ? ' (Grok Build)' : ''}, ${statusLabel(status)}${doing ? `: ${doing}` : ''}${tags.length ? `, ${tags.map((t) => t.label).join(', ')}` : ''}`,
   );
 }

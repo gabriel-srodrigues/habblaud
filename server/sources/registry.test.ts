@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { tempDir } from '../test/fixtures';
 import type { ProcInfo } from '../pty/procinfo';
-import { compareVersions, parseRegistryEntry, registryStatus, RegistryReader } from './registry';
+import { compareVersions, parseRegistryEntry, registryStatus, RegistryReader, sessionOrigin } from './registry';
 
 const entry = (pid: number, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ pid, sessionId: `s-${pid}`, cwd: '/projetos/app', startedAt: 1, kind: 'interactive', status: 'idle', ...extra });
@@ -17,6 +17,13 @@ describe('registro de sessões', () => {
     mkdirSync(sessions);
   });
   afterEach(() => tmp.cleanup());
+
+  it('origem da sessão: segundo plano, app desktop ou nenhuma (terminal)', () => {
+    expect(sessionOrigin(parseRegistryEntry(entry(1, { kind: 'bg', entrypoint: 'claude-desktop' }))!)).toBe('background');
+    expect(sessionOrigin(parseRegistryEntry(entry(1, { entrypoint: 'claude-desktop' }))!)).toBe('desktop');
+    expect(sessionOrigin(parseRegistryEntry(entry(1, { entrypoint: 'cli' }))!)).toBeUndefined();
+    expect(sessionOrigin(parseRegistryEntry(entry(1))!)).toBeUndefined();
+  });
 
   it('mapeia busy/idle/waiting/shell', () => {
     expect(registryStatus(parseRegistryEntry(entry(1, { status: 'busy' }))!)).toEqual({ status: 'working' });

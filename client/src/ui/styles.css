@@ -481,6 +481,26 @@
   background: rgba(170, 140, 255, 0.16);
 }
 
+.ui-role--sub.is-custom {
+  color: #7fe0c3;
+  background: rgba(64, 200, 160, 0.16);
+}
+
+.ui-role--main.is-named {
+  color: #b9c7e4;
+  background: rgba(139, 152, 179, 0.16);
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.ui-agent__tags {
+  flex: none;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+}
+
 .ui-progress {
   position: relative;
   display: block;
@@ -11958,6 +11978,10 @@ html.is-replay #world {
 .ui-root[data-visual-mode='light'] .ui-trait,
 .ui-root[data-visual-mode='light'] .ui-day__badge {
   color: #573c9b;
+}
+
+.ui-root[data-visual-mode='light'] .ui-role--sub.is-custom {
+  color: #146b55;
 }
 
 .ui-root[data-visual-mode='light'] .ui-usage-card__flag,

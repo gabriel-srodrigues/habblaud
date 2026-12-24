@@ -13,6 +13,9 @@ import {
   matchesQuery,
   mergeHistory,
   roleLabel,
+  roleBadgeText,
+  agentTags,
+  originLabel,
   SHELL_STAGES,
   shellBoxText,
   shellDoneKind,
@@ -216,6 +219,33 @@ describe('utilidades', () => {
     expect(matchesQuery(a, rooms[1], accounts[0], 'marina loja')).toBe(false);
     expect(matchesQuery(a, rooms[1], accounts[0], '   ')).toBe(true);
   });
+  it('roleBadgeText: o principal mostra o agente da sessão; o subagente, o tipo', () => {
+    expect(roleBadgeText({ kind: 'main', role: 'Agente frinus', agentType: 'frinus' })).toBe('frinus');
+    expect(roleBadgeText({ kind: 'main', role: 'Agente principal' })).toBe('Principal');
+    expect(roleBadgeText({ kind: 'sub', role: 'backend-developer', agentType: 'backend-developer' })).toBe('backend-developer');
+    expect(roleBadgeText({ kind: 'sub', role: '' })).toBe('Subagente');
+  });
+
+  it('agentTags: segundo plano, agendada e worktree viram marcas; app e terminal não', () => {
+    expect(agentTags({})).toEqual([]);
+    expect(agentTags({ origin: 'desktop' })).toEqual([]);
+    expect(agentTags({ origin: 'background' })).toEqual([{ icon: '🌙', label: 'Sessão em segundo plano' }]);
+    expect(agentTags({ origin: 'scheduled', worktree: 'agent-a1', gitBranch: 'wt-a1' })).toEqual([
+      { icon: '🕒', label: 'Tarefa agendada' },
+      { icon: '🌿', label: 'Worktree agent-a1 (branch wt-a1)' },
+    ]);
+    expect(agentTags({ worktree: 'pix' })).toEqual([{ icon: '🌿', label: 'Worktree pix' }]);
+    expect(originLabel('desktop')).toBe('App do Claude');
+    expect(originLabel(undefined)).toBeNull();
+  });
+
+  it('a busca encontra pelo tipo do agente e pelo worktree', () => {
+    const dev = agent({ id: 's:dev', roomId: 'r', kind: 'sub', role: 'x', agentType: 'backend-developer', worktree: 'agent-a1' });
+    expect(matchesQuery(dev, undefined, undefined, 'backend-dev')).toBe(true);
+    expect(matchesQuery(dev, undefined, undefined, 'agent-a1')).toBe(true);
+    expect(matchesQuery(dev, undefined, undefined, 'frontend')).toBe(false);
+  });
+
   it('roleLabel', () => {
     expect(roleLabel({ kind: 'main', role: 'Agente principal' })).toBe('Agente principal');
     expect(roleLabel({ kind: 'sub', role: '' })).toBe('Subagente');

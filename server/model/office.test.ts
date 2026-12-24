@@ -138,3 +138,55 @@ describe('subagentTypeOf', () => {
     expect(subagentTypeOf({ agentType: 'workflow-subagent' }, undefined)).toBeUndefined();
   });
 });
+
+describe('tipo do agente no AgentInfo', () => {
+  it('o subagente leva o tipo da chamada e a marca de cadastrado; sem tipo, nenhum dos dois', () => {
+    const { office, addSub } = makeOffice();
+    office.addSub({ id: 's1:dev', parentId: 'acc:1', sessionId: 's1', role: 'backend-developer', subagentType: 'backend-developer', customAgent: true, background: false, startedAt: 1 });
+    addSub('s1:exp', 'Explore');
+    addSub('s1:anon');
+    expect(office.get('s1:dev')).toMatchObject({ agentType: 'backend-developer', customAgent: true });
+    expect(office.get('s1:exp')!.agentType).toBe('Explore');
+    expect(office.get('s1:exp')!.customAgent).toBeUndefined();
+    expect(office.get('s1:anon')!.agentType).toBeUndefined();
+  });
+
+  it('um tipo comprido demais para virar nome continua identificando o subagente', () => {
+    const { office, addSub, nameOf } = makeOffice();
+    addSub('s1:rev', 'backend-architecture-reviewer');
+    expect(nameFromType('backend-architecture-reviewer')).toBeNull();
+    expect(inPool(nameOf('s1:rev'))).toBe(true);
+    expect(office.get('s1:rev')!.agentType).toBe('backend-architecture-reviewer');
+  });
+
+  it('a sessão principal aberta com --agent leva o nome do agente', () => {
+    const { office } = makeOffice();
+    office.addMain({ id: 'acc:2', account: 'acc', sessionId: 's2', cwd: '/p/a', role: 'Agente frinus', agentType: 'frinus', startedAt: 1, status: 'idle' });
+    expect(office.get('acc:2')!.agentType).toBe('frinus');
+    expect(office.get('acc:1')!.agentType).toBeUndefined();
+  });
+});
+
+describe('origem da sessão e worktree', () => {
+  const stats = { toolCalls: 0, tokensIn: 0, tokensOut: 0, subagents: 0 };
+
+  it('a origem vem de quem abriu a sessão; uma tarefa agendada no transcript passa a valer', () => {
+    const { office } = makeOffice();
+    office.addMain({ id: 'acc:2', account: 'acc', sessionId: 's2', cwd: '/p/a', role: 'x', origin: 'background', startedAt: 1, status: 'idle' });
+    expect(office.get('acc:2')!.origin).toBe('background');
+    expect(office.get('acc:1')!.origin).toBeUndefined();
+    office.applyTranscript('acc:2', { tasks: [], stats, scheduledTask: 'resumo-do-board' });
+    expect(office.get('acc:2')!.origin).toBe('scheduled');
+    office.applyTranscript('acc:2', { tasks: [], stats });
+    expect(office.get('acc:2')!.origin).toBe('scheduled');
+  });
+
+  it('o subagente num worktree continua na sala do pai e mostra o nome do worktree', () => {
+    const { office, addSub } = makeOffice();
+    addSub('s1:dev', 'backend-developer');
+    office.applyTranscript('s1:dev', { tasks: [], stats, worktree: 'agent-a1', gitBranch: 'worktree-agent-a1' });
+    expect(office.get('s1:dev')).toMatchObject({ roomId: office.get('acc:1')!.roomId, worktree: 'agent-a1', gitBranch: 'worktree-agent-a1' });
+    office.applyTranscript('s1:dev', { tasks: [], stats });
+    expect(office.get('s1:dev')!.worktree).toBeUndefined();
+  });
+});

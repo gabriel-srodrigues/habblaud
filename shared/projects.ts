@@ -21,6 +21,12 @@ export interface ProjectSize {
 
 const WORKTREE = /[\\/]\.(?:claude|codex)[\\/]worktrees[\\/][^\\/]+$/i;
 
+const INSIDE_WORKTREE = /[\\/]\.(?:claude|codex)[\\/]worktrees[\\/]([^\\/]+)(?:[\\/]|$)/i;
+
+export function worktreeName(path: string | undefined): string | undefined {
+  return path ? INSIDE_WORKTREE.exec(path)?.[1] : undefined;
+}
+
 export function projectRoot(path: string): string {
   return path.replace(WORKTREE, '');
 }

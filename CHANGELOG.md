@@ -10,6 +10,26 @@ do meio (0.**3**.0).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **O tipo do agente aparece e serve para achar.** O subagente guarda o tipo com que foi chamado (`backend-developer`,
+  `Explore`), mesmo quando o nome é comprido demais para virar o nome do personagem, e os agentes que você cadastrou em
+  `agents/` ganham um selo de outra cor. A sessão aberta com `claude --agent <nome>` mostra o nome do agente no selo da
+  barra lateral, no lugar de "Principal". A gaveta ganhou a linha **Tipo de agente**, e a busca da barra lateral
+  encontra pelo tipo.
+- **De onde veio a sessão.** Sessões em segundo plano (`claude --bg`) levam 🌙 e as de tarefas agendadas levam 🕒 na
+  barra lateral; a gaveta diz também quando a sessão é do app do Claude. O título de uma tarefa agendada passa a ser
+  "Tarefa agendada: <nome>".
+- **Worktree à vista.** O agente que trabalha num worktree (`isolation: worktree` ou `claude --worktree`) leva 🌿 na
+  barra lateral, com o nome do worktree e o branch, e a gaveta mostra a linha **Worktree**. O subagente continua na
+  sala do projeto de quem o chamou.
+- **A linha do tempo guarda o tipo, a origem e o worktree** de cada agente, para o replay mostrar os mesmos selos.
+
+### Corrigido
+
+- **Título sem etiqueta de máquina.** Uma mensagem encaminhada por outra sessão (`<relay …>`, `<wake …>`) virava o
+  título da sessão, cru. Agora o título fica como estava e a atividade mostra o texto de dentro.
+
 ## [1.1.0] - 2026-12-24
 
 ### Adicionado

@@ -3976,4 +3976,14 @@ export const EN: Readonly<Record<string, string>> = {
   "Chave do hook do Codex com modo 0640: o usuário do container (uid {0}) é outro e a lê pelo grupo {1}.": "Codex hook key with mode 0640: the container user (uid {0}) is someone else and reads it through group {1}.",
   "  Codex {0} ({1}): {2}{3}": "  Codex {0} ({1}): {2}{3}",
 
+  "Tipo de agente": "Agent type",
+  "{0} (cadastrado)": "{0} (registered)",
+  "Sessão em segundo plano": "Background session",
+  "Tarefa agendada": "Scheduled task",
+  "App do Claude": "Claude app",
+  "Worktree {0} (branch {1})": "Worktree {0} (branch {1})",
+  "Worktree {0}": "Worktree {0}",
+  " · agente cadastrado": " · registered agent",
+  "Agente principal: {0}": "Main agent: {0}",
+  "Tarefa agendada: {0}": "Scheduled task: {0}",
 };

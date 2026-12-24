@@ -84,6 +84,20 @@ describe('timeline: dias', () => {
 });
 
 describe('timeline: resumo do snapshot', () => {
+  it('tipo do agente, marca de cadastrado, origem e worktree vão e voltam', () => {
+    const dev = agent('s1:dev', { kind: 'sub', agentType: 'backend-developer', customAgent: true, worktree: 'agent-a1' });
+    const main = agent('.claude:1', { agentType: 'frinus', origin: 'scheduled' });
+    expect(toAgentInfo(compactAgent(dev))).toMatchObject({ agentType: 'backend-developer', customAgent: true, worktree: 'agent-a1' });
+    expect(toAgentInfo(compactAgent(main))).toMatchObject({ agentType: 'frinus', origin: 'scheduled' });
+    const plain = compactAgent(agent('.claude:2'));
+    for (const k of ['agentType', 'customAgent', 'origin', 'worktree']) expect(plain).not.toHaveProperty(k);
+    const before = compactSnapshot(snap([agent('s1:dev', { kind: 'sub', agentType: 'backend-developer' })], [room('/p/loja')], [account('.claude')]));
+    const after = compactSnapshot(snap([dev], [room('/p/loja')], [account('.claude')]));
+    const changes = diffFrames(before, after)!;
+    applyChanges(before, changes);
+    expect(before.agents.get('s1:dev')).toMatchObject({ worktree: 'agent-a1', customAgent: true });
+  });
+
   it('só os campos de desenho: sem tarefas, números, detalhe do comando nem e-mail da conta', () => {
     const a = agent('.claude:1', {
       waitingFor: 'aprovar uma permissão',

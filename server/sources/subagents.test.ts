@@ -15,6 +15,7 @@ import {
   readSubagentMeta,
   sessionDirOf,
   subagentRole,
+  isCustomAgent,
   type IdleCheck,
 } from './subagents';
 
@@ -149,6 +150,21 @@ describe('parseSubagentMeta', () => {
 
   it('SUBAG-17: campos desconhecidos são ignorados', () => {
     expect(parseSubagentMeta('{"agentType":"Explore","foo":1}')).toStrictEqual({ agentType: 'Explore' });
+  });
+
+  it('isBuiltIn booleano vira builtIn; outro valor é omitido', () => {
+    expect(parseSubagentMeta('{"agentType":"backend-developer","isBuiltIn":false}')).toStrictEqual({ agentType: 'backend-developer', builtIn: false });
+    expect(parseSubagentMeta('{"agentType":"Explore","isBuiltIn":true}')).toStrictEqual({ agentType: 'Explore', builtIn: true });
+    expect(parseSubagentMeta('{"agentType":"Explore","isBuiltIn":"sim"}')).toStrictEqual({ agentType: 'Explore' });
+  });
+
+  it('isCustomAgent: só o tipo que o meta diz não ser embutido', () => {
+    expect(isCustomAgent({ agentType: 'backend-developer', builtIn: false })).toBe(true);
+    expect(isCustomAgent({ agentType: 'Explore', builtIn: true })).toBe(false);
+    expect(isCustomAgent({ agentType: 'Explore' })).toBe(false);
+    expect(isCustomAgent({ agentType: 'workflow-subagent', builtIn: false })).toBe(false);
+    expect(isCustomAgent({ builtIn: false })).toBe(false);
+    expect(isCustomAgent(undefined)).toBe(false);
   });
 
   it('SUBAG-18: objeto vazio devolve objeto vazio, não undefined', () => {

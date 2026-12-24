@@ -14,7 +14,8 @@ import type { ContextWindowLookup } from '../accounts/context-window';
 import type { AccountsService } from '../accounts/service';
 import { errMsg, log } from '../log';
 import type { Office, TranscriptSummary } from '../model/office';
-import { compareVersions, isForeignWindowsEntry, registryStatus, RegistryReader, SHELL_STATUS_VERSION, type RegistryEntry } from './registry';
+import { compareVersions, isForeignWindowsEntry, registryStatus, RegistryReader, sessionOrigin, SHELL_STATUS_VERSION, type RegistryEntry } from './registry';
+import { worktreeName } from '../../shared/projects';
 import { reportShellDone, SHELL_FALLBACK_MAX_AGE_MS, SHELL_MAX_AGE_MS, shellsByOwner, ShellTracker, toShellJob, type ShellFinish } from './shells';
 import type { AgentSource } from './source';
 import {
@@ -28,6 +29,7 @@ import {
   sessionDirOf,
   subagentRole,
   subagentTypeOf,
+  isCustomAgent,
   type JournalAgent,
   type SubagentFile,
   type SubagentMeta,
@@ -336,6 +338,8 @@ export class ClaudeWatcher implements AgentSource {
         sessionId: entry.sessionId,
         cwd: officeCwd(entry, this.opts.platform ?? process.platform),
         role: entry.agent ? tr('Agente {0}', [entry.agent]) : tr('Agente principal'),
+        agentType: entry.agent,
+        origin: sessionOrigin(entry),
         startedAt: entry.startedAt ?? this.now(),
         status: st.status ?? 'idle',
         waitingFor: st.waitingFor,
@@ -573,6 +577,9 @@ export class ClaudeWatcher implements AgentSource {
     if (title) summary.title = title;
     if (s.model) summary.model = s.model;
     if (s.gitBranch) summary.gitBranch = s.gitBranch;
+    if (s.scheduledTask) summary.scheduledTask = s.scheduledTask;
+    const mainWorktree = worktreeName(s.cwd ?? t.entry.cwd);
+    if (mainWorktree) summary.worktree = mainWorktree;
     if (s.permissionMode) summary.permissionMode = s.permissionMode;
     if (s.reply) summary.reply = s.reply;
     if (s.contextTokens !== undefined) {
@@ -827,6 +834,7 @@ export class ClaudeWatcher implements AgentSource {
       sessionId: t.sessionId,
       role: subagentRole(meta, spawn?.subagentType),
       subagentType: subagentTypeOf(meta, spawn?.subagentType),
+      customAgent: isCustomAgent(meta),
       title,
       background,
       startedAt: state.firstAt ?? now,
@@ -861,6 +869,8 @@ export class ClaudeWatcher implements AgentSource {
     if (s.firstAt !== undefined) summary.firstAt = s.firstAt;
     if (s.model) summary.model = s.model;
     if (s.gitBranch) summary.gitBranch = s.gitBranch;
+    const worktree = worktreeName(s.cwd);
+    if (worktree) summary.worktree = worktree;
     if (s.permissionMode) summary.permissionMode = s.permissionMode;
     if (s.lastAt !== undefined) summary.lastAt = s.lastAt;
     this.opts.office.applyTranscript(sub.id, summary);

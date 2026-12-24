@@ -6,6 +6,7 @@ import { createReadStream } from 'node:fs';
 import type { Activity, AgentStats, PendingReply, TaskItem, TaskStatus } from '../../shared/types';
 import { APP_PLAN_TOOL, APP_WRAP_UP_TOOL, describePrompt, describeShellJob, describeTool, maskSecrets, maskedCut, SPECIAL, truncate, wrapUpReply, type ActivityDescription } from '../../shared/activity';
 import type { GitHubEvent } from '../../shared/github';
+import { tr } from '../../shared/i18n';
 import { detectGitHubNotification, detectGitHubResult, githubCallOf, type GitHubCall } from './github';
 import type { ShellStart } from './shells';
 import { LineBuffer, warnOversizedLine } from './tail';
@@ -182,6 +183,8 @@ export interface TranscriptState {
   contextSeen?: boolean;
   model?: string;
   gitBranch?: string;
+  cwd?: string;
+  scheduledTask?: string;
   permissionMode?: string;
   firstAt?: number;
   lastAt?: number;
@@ -347,6 +350,16 @@ export function backgroundIdOf(tur: Record<string, unknown>, content: unknown, t
 }
 
 const INTERRUPTED = /^\[Request interrupted by user/;
+const ENVELOPE = /^<([a-zA-Z_][\w-]*)\b[^>]*>/;
+const SCHEDULED_NAME = /^<scheduled-task\b[^>]*\bname="([^"]{1,200})"/;
+
+export function envelopeBody(text: string): string | undefined {
+  const open = ENVELOPE.exec(text);
+  if (!open) return undefined;
+  const close = `</${open[1]}>`;
+  const body = text.slice(open[0].length).trimEnd();
+  return (body.endsWith(close) ? body.slice(0, -close.length) : body).trim();
+}
 const REJECTED = /doesn't want to proceed|tool use was rejected|user rejected/i;
 // Mensagens "de sistema" gravadas como user (comandos locais, lembretes, saída de bash...).
 const SYSTEM_TAG = /^<(local-command-[\w-]+|command-stdout|command-stderr|system-reminder|bash-[\w-]+|user-memory-input|user-prompt-submit-hook|persisted-output)\b/;
@@ -419,6 +432,11 @@ class LineParser {
     const branch = str(j.gitBranch);
     if (branch && branch !== 'HEAD' && branch !== this.s.gitBranch) {
       this.s.gitBranch = branch;
+      this.changed();
+    }
+    const cwd = str(j.cwd);
+    if (cwd && cwd !== this.s.cwd) {
+      this.s.cwd = cwd;
       this.changed();
     }
     switch (j.type) {
@@ -707,13 +725,21 @@ class LineParser {
       if (!cmd || LOCAL_COMMANDS.has(cmd)) return;
       prompt = `${cmd} ${args}`.trim();
     }
+    const envelope = envelopeBody(prompt);
+    const scheduled = SCHEDULED_NAME.exec(prompt)?.[1]?.trim();
+    if (scheduled && this.s.scheduledTask !== scheduled) {
+      this.s.scheduledTask = scheduled;
+      this.changed();
+    }
     this.s.ended = false;
     // Prompt novo: a pergunta de fim de turno anterior já foi respondida (aqui ou no Claude Code).
     if (this.s.reply) {
       delete this.s.reply;
       this.changed();
     }
-    this.meta('lastPrompt', truncate(maskSecrets(prompt.slice(0, 1_000)), 200));    this.push(describePrompt(prompt));
+    if (scheduled) this.meta('lastPrompt', tr('Tarefa agendada: {0}', [maskedCut(scheduled, 80)]));
+    else if (envelope === undefined) this.meta('lastPrompt', truncate(maskSecrets(prompt.slice(0, 1_000)), 200));
+    this.push(describePrompt(envelope || prompt));
   }
 
   private notification(text: string, withActivity: boolean): void {
@@ -886,6 +912,7 @@ const PREFIX_MARKERS = [
   '"type":"last-prompt"',
   '"type":"cost-state"',
   '"type":"permission-mode"',
+  '<scheduled-task',
   // Início de um fork: a cópia da chamada Agent do pai que vem logo depois não é dele.
   '"type":"fork-context-ref"',
   // Lançamentos em segundo plano (para casar a notificação de término com o subagente/workflow).
@@ -975,6 +1002,8 @@ export function mergePrefix(state: TranscriptState, prefix: TranscriptState): vo
   state.lastPrompt ??= prefix.lastPrompt;
   state.model ??= prefix.model;
   state.gitBranch ??= prefix.gitBranch;
+  state.cwd ??= prefix.cwd;
+  state.scheduledTask ??= prefix.scheduledTask;
   state.permissionMode ??= prefix.permissionMode;
   if (prefix.firstAt !== undefined && (state.firstAt === undefined || prefix.firstAt < state.firstAt)) state.firstAt = prefix.firstAt;
   if (!state.sawTaskReplace && state.taskOpsLog) state.tasks = state.taskOpsLog.reduce(applyTaskOp, prefix.tasks);

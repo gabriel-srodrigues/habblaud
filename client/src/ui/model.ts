@@ -1,6 +1,6 @@
 // Modelo de apresentação da UI: agrupamento salas -> agentes -> subagentes, filtros, contadores e rótulos.
 // Funções puras (sem DOM), testadas em ui/model.test.ts.
-import type { AccountInfo, Activity, AgentInfo, AgentStatus, OfficeSnapshot, RoomInfo, ShellJob, TaskItem } from '../../../shared/types';
+import type { AccountInfo, Activity, AgentInfo, AgentStatus, OfficeSnapshot, RoomInfo, SessionOrigin, ShellJob, TaskItem } from '../../../shared/types';
 import { formatElapsed, normalizeSearch } from './format';
 import { tr } from '../../../shared/i18n';
 
@@ -46,6 +46,42 @@ export function activityFallback(agent: Pick<AgentInfo, 'status' | 'waitingFor'>
 export function roleLabel(agent: Pick<AgentInfo, 'kind' | 'role'>): string {
   if (agent.kind === 'main') return agent.role || tr('Agente principal');
   return agent.role || tr('Subagente');
+}
+
+export function roleBadgeText(agent: Pick<AgentInfo, 'kind' | 'role' | 'agentType'>): string {
+  if (agent.kind === 'main') return agent.agentType ?? tr('Principal');
+  return agent.role || tr('Subagente');
+}
+
+export function originLabel(origin: SessionOrigin | undefined): string | null {
+  switch (origin) {
+    case 'background':
+      return tr('Sessão em segundo plano');
+    case 'scheduled':
+      return tr('Tarefa agendada');
+    case 'desktop':
+      return tr('App do Claude');
+    default:
+      return null;
+  }
+}
+
+export interface AgentTag {
+  icon: string;
+  label: string;
+}
+
+const ORIGIN_ICON: Partial<Record<SessionOrigin, string>> = { background: '🌙', scheduled: '🕒' };
+
+export function agentTags(agent: Pick<AgentInfo, 'origin' | 'worktree' | 'gitBranch'>): AgentTag[] {
+  const tags: AgentTag[] = [];
+  const originIcon = agent.origin ? ORIGIN_ICON[agent.origin] : undefined;
+  const origin = originLabel(agent.origin);
+  if (originIcon && origin) tags.push({ icon: originIcon, label: origin });
+  if (agent.worktree) {
+    tags.push({ icon: '🌿', label: agent.gitBranch ? tr('Worktree {0} (branch {1})', [agent.worktree, agent.gitBranch]) : tr('Worktree {0}', [agent.worktree]) });
+  }
+  return tags;
 }
 
 /** Agente ainda "presente" (não está indo embora). */
@@ -341,6 +377,8 @@ export function matchesQuery(agent: AgentInfo, room: RoomInfo | undefined, accou
       agent.name,
       agent.codexProfileName ?? '',
       roleLabel(agent),
+      agent.agentType ?? '',
+      agent.worktree ?? '',
       agent.title ?? '',
       room?.name ?? '',
       room?.path ?? '',

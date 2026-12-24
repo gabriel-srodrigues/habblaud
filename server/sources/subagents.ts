@@ -24,6 +24,7 @@ export interface SubagentMeta {
   finished?: boolean;
   /** 'in_process_teammate' = membro de equipe: fica ocioso entre as tarefas em vez de concluir. */
   taskKind?: string;
+  builtIn?: boolean;
 }
 
 /** Sem escrita há 5 s depois de um end_turn: concluiu. */
@@ -90,6 +91,7 @@ export function parseSubagentMeta(raw: string): SubagentMeta | undefined {
     if (workflowPhase) meta.workflowPhase = workflowPhase;
     if (j.finished === true) meta.finished = true;
     if (taskKind) meta.taskKind = taskKind;
+    if (typeof j.isBuiltIn === 'boolean') meta.builtIn = j.isBuiltIn;
     return meta;
   } catch {
     return undefined;
@@ -154,6 +156,10 @@ export function subagentRole(meta: SubagentMeta | undefined, spawnType?: string)
 export function subagentTypeOf(meta: SubagentMeta | undefined, spawnType?: string): string | undefined {
   const t = meta?.agentType ?? spawnType;
   return !t || t === WORKFLOW_TYPE ? undefined : t;
+}
+
+export function isCustomAgent(meta: SubagentMeta | undefined): boolean {
+  return meta?.builtIn === false && subagentTypeOf(meta) !== undefined;
 }
 
 export interface IdleCheck {

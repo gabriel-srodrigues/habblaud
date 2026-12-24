@@ -23,6 +23,10 @@ do meio (0.**3**.0).
 - **Worktree à vista.** O agente que trabalha num worktree (`isolation: worktree` ou `claude --worktree`) leva 🌿 na
   barra lateral, com o nome do worktree e o branch, e a gaveta mostra a linha **Worktree**. O subagente continua na
   sala do projeto de quem o chamou.
+- **Meu dia por tipo de agente.** Um cartão novo lista cada tipo (subagentes e sessões abertas com `--agent`) com
+  quantas execuções teve no dia, o tempo trabalhando, a média por execução, os tokens, as esperas e quanto tempo ficou
+  esperando você aprovar uma permissão. O destaque do dia também diz o tempo total esperando permissões, e cada linha
+  de **Maiores esperas** mostra o tipo do agente. Os dias já gravados continuam abrindo; só não têm a quebra por tipo.
 - **A linha do tempo guarda o tipo, a origem e o worktree** de cada agente, para o replay mostrar os mesmos selos.
 
 ### Corrigido

@@ -38,6 +38,8 @@ import {
   statusTable,
   visibleTotal,
   waitRows,
+  typeHead,
+  typeRows,
   type HourColumn,
   type RoomRow,
 } from './daystats-model';
@@ -348,6 +350,7 @@ export class DayPanel implements UiComponent {
     out.push(this.hoursCard(res));
     out.push(this.roomsCard(roomRows(stats.rooms, this.visible)));
     out.push(this.waitsCard(waitRows(stats.waits, clock), res));
+    out.push(this.typesCard(typeRows(stats.types)));
     out.push(this.accountsCard(res));
     return out;
   }
@@ -363,6 +366,7 @@ export class DayPanel implements UiComponent {
       h('p', { class: 'ui-day__kpi-sub', text: hl.waits }),
       hl.longest ? h('p', { class: 'ui-day__kpi-sub' }, h('span', { class: 'ui-day__muted', text: tr('Maior espera: ') }), h('strong', { text: hl.longest })) : null,
       hl.wall ? h('p', { class: 'ui-day__kpi-sub', text: hl.wall }) : null,
+      hl.permission ? h('p', { class: 'ui-day__kpi-sub', text: hl.permission }) : null,
     );
     const tile = (label: string, value: string, sub: string, title?: string, status?: TimedStatus) =>
       h(
@@ -597,13 +601,25 @@ export class DayPanel implements UiComponent {
               { class: 'ui-day__wait-who' },
               chip,
               h('span', { class: 'ui-day__wait-name', text: w.agentName }),
-              h('span', { class: 'ui-day__muted', text: `${tr('em {0}', [w.roomName])} · ${w.when}${w.reason ? ` · ${w.reason}` : ''}` }),
+              h('span', { class: 'ui-day__muted', text: `${w.agentType ? `${w.agentType} · ` : ''}${tr('em {0}', [w.roomName])} · ${w.when}${w.reason ? ` · ${w.reason}` : ''}` }),
             ),
           ),
         ),
       );
     }
     c.body.append(list);
+    return c.el;
+  }
+
+  // ---------------------------------------------------------------- por tipo de agente
+
+  private typesCard(rows: ReturnType<typeof typeRows>): HTMLElement {
+    const c = this.card('types', tr('Por tipo de agente'), tr('Subagentes e sessões abertas com --agent, pelo tipo com que foram chamados'));
+    if (!rows.length) {
+      c.body.append(h('p', { class: 'ui-day__muted', text: tr('Nenhum agente com tipo neste dia.') }));
+      return c.el;
+    }
+    c.body.append(this.table(typeHead(), rows.map((r) => r.cells), tr('Por tipo de agente')));
     return c.el;
   }
 

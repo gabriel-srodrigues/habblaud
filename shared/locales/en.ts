@@ -3986,4 +3986,12 @@ export const EN: Readonly<Record<string, string>> = {
   " · agente cadastrado": " · registered agent",
   "Agente principal: {0}": "Main agent: {0}",
   "Tarefa agendada: {0}": "Scheduled task: {0}",
+  "{0} esperando você aprovar permissões ({1})": "{0} waiting for you to approve permissions ({1})",
+  "Execuções": "Runs",
+  "Média por execução": "Average per run",
+  "Esperas": "Waits",
+  "Esperando permissão": "Waiting for permission",
+  "Por tipo de agente": "By agent type",
+  "Subagentes e sessões abertas com --agent, pelo tipo com que foram chamados": "Subagents and sessions opened with --agent, by the type they were called with",
+  "Nenhum agente com tipo neste dia.": "No typed agents on this day.",
 };

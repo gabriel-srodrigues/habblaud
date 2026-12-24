@@ -11,6 +11,7 @@ import {
   type StatsSource,
   type StatusMs,
   type TimedStatus,
+  type TypeDayStats,
   type WaitDayStats,
 } from '../../../shared/daystats';
 import { formatInt, formatTokens, formatUSD } from './format';
@@ -74,6 +75,7 @@ export interface Highlights {
   longest: string;
   /** "Alguém esperou por você durante 35 min" (tempo de relógio). */
   wall: string;
+  permission: string;
   waits: string;
   working: string;
   sessions: string;
@@ -102,6 +104,7 @@ export function highlights(stats: DayStats, clock: (t: number) => string, codex 
     waitingMs: t.ms.waiting,
     longest: top ? tr('{0} · {1} em {2}, às {3}{4}', [formatAgentTime(top.ms), top.agentName, top.roomName, clock(top.start), top.ongoing ? tr(' (ainda esperando)') : '']) : '',
     wall: t.waitWallMs > 0 ? tr('Alguém esperou por você durante {0} do dia', [formatAgentTime(t.waitWallMs)]) : '',
+    permission: t.permissionWaitMs > 0 ? tr('{0} esperando você aprovar permissões ({1})', [formatAgentTime(t.permissionWaitMs), plural(t.permissionWaits, tr('pedido'), tr('pedidos'))]) : '',
     waits: t.waits ? plural(t.waits, tr('espera'), tr('esperas')) : t.ms.waiting > 0 ? tr('só esperas de poucos segundos') : tr('nenhuma espera'),
     working: formatAgentTime(t.ms.working),
     sessions: formatInt(t.sessions),
@@ -281,6 +284,39 @@ export function accountCards(accounts: readonly AccountDayStats[], isCodex: (id:
     });
 }
 
+// ---------------------------------------------------------------- por tipo de agente
+
+export interface TypeRow {
+  type: string;
+  custom: boolean;
+  runs: number;
+  cells: string[];
+}
+
+export function typeHead(): string[] {
+  return [tr('Tipo de agente'), tr('Execuções'), tr('Trabalhando'), tr('Média por execução'), 'Tokens', tr('Esperas'), tr('Esperando permissão')];
+}
+
+export function typeRows(types: readonly TypeDayStats[]): TypeRow[] {
+  return types
+    .map((t) => ({ t, runs: t.sessions + t.subagents }))
+    .filter(({ t, runs }) => runs > 0 || totalMs(t.ms) > 0)
+    .map(({ t, runs }) => ({
+      type: t.type,
+      custom: t.custom,
+      runs,
+      cells: [
+        t.custom ? tr('{0} (cadastrado)', [t.type]) : t.type,
+        formatInt(runs),
+        formatAgentTime(t.ms.working),
+        runs > 0 ? formatAgentTime(t.ms.working / runs) : '—',
+        formatTokens(t.counts.tokensIn + t.counts.tokensOut),
+        t.waits ? formatInt(t.waits) : '—',
+        t.permissionWaitMs > 0 ? formatAgentTime(t.permissionWaitMs) : '—',
+      ],
+    }));
+}
+
 // ---------------------------------------------------------------- maiores esperas
 
 export interface WaitRow {
@@ -295,6 +331,7 @@ export interface WaitRow {
   /** "14:32–14:44" */
   when: string;
   reason?: string;
+  agentType?: string;
   ongoing: boolean;
   label: string;
 }
@@ -316,6 +353,7 @@ export function waitRows(waits: readonly WaitDayStats[], clock: (t: number) => s
       label: `${tr('{0}º: {1}, {2} em {3}, {4}', [i + 1, formatAgentTime(w.ms), w.agentName, w.roomName, when])}${w.reason ? tr(', para {0}', [w.reason]) : ''}${w.ongoing ? tr(', ainda esperando') : ''}`,
     };
     if (w.reason) row.reason = w.reason;
+    if (w.agentType) row.agentType = w.agentType;
     return row;
   });
 }

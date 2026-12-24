@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, WaitDayStats } from '../../../shared/daystats';
+import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, TypeDayStats, WaitDayStats } from '../../../shared/daystats';
 import {
   accountCards,
   ALL_VISIBLE,
@@ -18,6 +18,8 @@ import {
   statusSummary,
   statusTable,
   waitRows,
+  typeHead,
+  typeRows,
 } from './daystats-model';
 
 const MIN = 60_000;
@@ -177,8 +179,9 @@ describe('contas, esperas e destaques', () => {
       tz: 'UTC',
       start: 0,
       end: 0,
-      totals: { ...totals({ ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }), sessions: 3, subagents: 1, waits: 4, counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }) }), waitWallMs: 35 * MIN },
+      totals: { ...totals({ ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }), sessions: 3, subagents: 1, waits: 4, counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }) }), waitWallMs: 35 * MIN, permissionWaits: 2, permissionWaitMs: 9 * MIN },
       rooms: [],
+      types: [],
       accounts: [],
       hours: [],
       waits: [{ agentId: 'a', agentName: 'Marina', roomId: '/p/loja', roomName: 'loja', account: '.c', start: t, end: t + 12 * MIN, ms: 12 * MIN }],
@@ -189,6 +192,7 @@ describe('contas, esperas e destaques', () => {
       waits: '4 esperas',
       longest: '12 min · Marina em loja, às 14:32',
       wall: 'Alguém esperou por você durante 35 min do dia',
+      permission: '9 min esperando você aprovar permissões (2 pedidos)',
       working: '5 h 20 min',
       sessions: '3',
       subagents: '1 subagente',
@@ -199,9 +203,30 @@ describe('contas, esperas e destaques', () => {
       costHint: 'Os transcripts não trouxeram o custo',
     });
     expect(isEmptyDay(stats)).toBe(false);
-    const empty = { ...stats, totals: { ...totals(), waitWallMs: 0 }, waits: [] };
+    const empty = { ...stats, totals: { ...totals(), waitWallMs: 0, permissionWaits: 0, permissionWaitMs: 0 }, waits: [] };
     expect(isEmptyDay(empty)).toBe(true);
-    expect(highlights(empty, clock)).toMatchObject({ waits: 'nenhuma espera', longest: '', wall: '', costHint: 'Nenhum gasto registrado' });
+    expect(highlights(empty, clock)).toMatchObject({ waits: 'nenhuma espera', longest: '', wall: '', permission: '', costHint: 'Nenhum gasto registrado' });
+  });
+
+  it('por tipo de agente: execuções, média por execução, tokens e espera por permissão', () => {
+    const type = (p: Partial<TypeDayStats> & Pick<TypeDayStats, 'type'>): TypeDayStats => ({ custom: false, permissionWaits: 0, permissionWaitMs: 0, ...totals(), ...p });
+    const rows = typeRows([
+      type({ type: 'backend-developer', custom: true, subagents: 3, ms: ms({ working: 90 * MIN }), counts: counts({ tokensIn: 1_200_000, tokensOut: 300_000 }), waits: 2, permissionWaits: 1, permissionWaitMs: 4 * MIN }),
+      type({ type: 'frinus', sessions: 1, ms: ms({ working: 10 * MIN }) }),
+      type({ type: 'vazio' }),
+    ]);
+    expect(typeHead()).toHaveLength(7);
+    expect(rows.map((r) => r.cells)).toEqual([
+      ['backend-developer (cadastrado)', '3', '1 h 30 min', '30 min', '1,5 M', '2', '4 min'],
+      ['frinus', '1', '10 min', '10 min', '0', '—', '—'],
+    ]);
+    expect(rows[0]).toMatchObject({ type: 'backend-developer', custom: true, runs: 3 });
+  });
+
+  it('a espera leva o tipo do agente quando ele tem', () => {
+    const t = Date.UTC(2026, 9, 8, 14, 32);
+    const [row] = waitRows([{ agentId: 'a', agentName: 'Marina', roomId: '/p', roomName: 'loja', account: '.c', start: t, end: t + MIN, ms: MIN, agentType: 'backend-developer' }], clock);
+    expect(row.agentType).toBe('backend-developer');
   });
 
   it('tabela equivalente', () => {

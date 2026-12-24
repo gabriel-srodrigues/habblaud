@@ -43,6 +43,11 @@ do meio (0.**3**.0).
   mais antigo ao mais recente: quem pediu, o tipo do agente, quem chamou o subagente e a tarefa dele, a sala, há quanto
   tempo espera, a explicação com o risco e quantos pedidos do mesmo agente estão na fila. Clicar leva ao cartão para
   responder. O contador "esperando" e a tecla **P** continuam como eram.
+- **GitHub Projects no escritório.** Quando um agente consulta um board (`gh project view`, `gh project item-list`)
+  ou mexe num item dele (`item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`), a sala do projeto
+  recebe o aviso e o feed registra, com o número do board, a organização e o total de itens quando a saída traz. Como
+  o resto do GitHub no escritório, vem dos transcripts: sem token e sem acessar a internet. A leitura do mesmo board
+  não repete o aviso por 10 minutos.
 
 ### Corrigido
 

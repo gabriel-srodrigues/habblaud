@@ -830,6 +830,7 @@ calls in the transcripts (`gh pr create`, `gh pr merge`, `git push`, `gh run wat
 | 🎉 **PR opened or merged, release published** | Confetti falls in the room, everyone celebrates by hopping and a banner says why ("PR #12 merged!") for ~12 s. |
 | 🚨 **Red CI** | A rotating beacon flashing in the corners of the room, a reddish floor and a "!" bubble over whoever saw the failure, until a green CI in the room (which turns into a party) or for 10 min. |
 | 🚀 **Push** | Just the notice and the feed. |
+| 📋 **GitHub Projects board** | Only the notice and the feed: "Leo checked the tecnopampa board #3" (`gh project view` and `item-list`, with the item total when the output has it) or added, updated, archived or removed an item (`gh project item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`). Reading the same board does not repeat the notice for 10 min. |
 
 <table>
   <tr>

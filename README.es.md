@@ -850,6 +850,7 @@ los transcripts las llamadas (`gh pr create`, `gh pr merge`, `git push`, `gh run
 | 🎉 **PR abierto o fusionado, release publicada** | Cae confeti en la sala, todos celebran dando saltitos y una pancarta dice el motivo ("¡PR #12 fusionado!") durante ~12 s. |
 | 🚨 **CI en rojo** | Luces giratorias parpadeando en las esquinas de la sala, suelo rojizo y un globo "!" sobre quien vio el fallo, hasta que haya un CI en verde en la sala (que se vuelve fiesta) o durante 10 min. |
 | 🚀 **Push** | Solo el aviso y el feed. |
+| 📋 **Tablero de GitHub Projects** | Solo el aviso y el feed: "Leo revisó el tablero #3 de tecnopampa" (`gh project view` e `item-list`, con el total de elementos cuando la salida lo trae) o añadió, actualizó, archivó o quitó un elemento (`gh project item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`). La lectura del mismo tablero no repite el aviso durante 10 min. |
 
 <table>
   <tr>

@@ -856,6 +856,7 @@ transcripts les appels (`gh pr create`, `gh pr merge`, `git push`, `gh run watch
 | 🎉 **PR ouverte ou mergée, release publiée** | Des confettis tombent dans la salle, tout le monde fête ça en sautillant et une banderole en donne la raison (« PR #12 mergée ! ») pendant ~12 s. |
 | 🚨 **CI au rouge** | Des gyrophares clignotent dans les coins de la salle, le sol devient rougeâtre et une bulle « ! » apparaît au-dessus de celui qui a vu l'échec, jusqu'à une CI au vert dans la salle (qui tourne à la fête) ou pendant 10 min. |
 | 🚀 **Push** | Seulement l'alerte et le fil d'activité. |
+| 📋 **Tableau GitHub Projects** | Seulement l'avis et le fil : « Leo a consulté le tableau n° 3 de tecnopampa » (`gh project view` et `item-list`, avec le total d'éléments quand la sortie le donne) ou a ajouté, mis à jour, archivé ou retiré un élément (`gh project item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`). La lecture du même tableau ne répète pas l'avis pendant 10 min. |
 
 <table>
   <tr>

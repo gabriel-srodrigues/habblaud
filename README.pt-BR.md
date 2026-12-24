@@ -843,6 +843,7 @@ transcripts as chamadas (`gh pr create`, `gh pr merge`, `git push`, `gh run watc
 | 🎉 **PR aberto ou mergeado, release publicada** | Confete cai na sala, todos comemoram com pulinhos e uma faixa diz o motivo ("PR #12 mergeado!") por ~12 s. |
 | 🚨 **CI vermelho** | Giroflex piscando nos cantos da sala, chão avermelhado e um balão "!" sobre quem viu a falha, até um CI verde na sala (que vira festa) ou por 10 min. |
 | 🚀 **Push** | Só o aviso e o feed. |
+| 📋 **Board do GitHub Projects** | Só o aviso e o feed: "Leo conferiu o board #3 de tecnopampa" (`gh project view` e `item-list`, com o total de itens quando a saída traz) ou adicionou, atualizou, arquivou ou removeu um item (`gh project item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`). A leitura do mesmo board não repete o aviso por 10 min. |
 
 <table>
   <tr>

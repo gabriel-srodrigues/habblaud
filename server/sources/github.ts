@@ -9,11 +9,11 @@
 // Só sucesso conta (nada de festa por um comando que falhou); na dúvida, nenhum evento.
 // Puro: o parser (transcript.ts) guarda as chamadas e emite o sinal 'github'.
 import { basename, shellWords } from '../../shared/activity';
-import type { GitHubEvent } from '../../shared/github';
+import type { BoardAction, GitHubEvent } from '../../shared/github';
 import { notificationOutcome } from './shells';
 
 /** Operações do git/gh que podem virar evento. */
-type Op = 'push' | 'pr_create' | 'pr_merge' | 'pr_checks' | 'run_watch' | 'run_view' | 'release_create';
+type Op = 'push' | 'pr_create' | 'pr_merge' | 'pr_checks' | 'run_watch' | 'run_view' | 'release_create' | 'project_read' | 'project_change';
 
 /** Chamada guardada até o resultado chegar. */
 export interface GitHubCall {
@@ -39,6 +39,9 @@ export interface GitHubCall {
   ciExit?: boolean;
   /** Lançado em segundo plano: o desfecho chega na notificação de término. */
   background?: boolean;
+  project?: number;
+  owner?: string;
+  boardAction?: BoardAction;
 }
 
 // ------------------------------------------------------------------ comando
@@ -161,6 +164,27 @@ function flagValue(args: string[], names: string[]): string | undefined {
 const GIT_VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path']);
 const GH_VALUED = new Set(['-R', '--repo', '--hostname']);
 
+const PROJECT_READS = new Set(['view', 'item-list']);
+const PROJECT_CHANGES: Record<string, BoardAction> = { 'item-add': 'added', 'item-create': 'added', 'item-edit': 'edited', 'item-archive': 'archived', 'item-delete': 'removed' };
+const PROJECT_BOOLEAN_FLAGS = new Set(['--closed', '--web', '-w', '--undo', '--clear', '--help', '-h']);
+
+function projectNumberIn(rest: readonly string[]): number | undefined {
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (a.startsWith('-')) {
+      if (!a.includes('=') && !PROJECT_BOOLEAN_FLAGS.has(a)) i++;
+      continue;
+    }
+    return /^\d{1,6}$/.test(a) ? Number(a) : undefined;
+  }
+  return undefined;
+}
+
+function projectOwnerIn(rest: readonly string[]): string | undefined {
+  const owner = flagValue([...rest], ['--owner']);
+  return owner && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(owner) ? owner : undefined;
+}
+
 /** Lê um Bash: que operações do git/gh ele faz (vazio = nada que interesse). */
 export function bashCall(command: string): GitHubCall | undefined {
   if (!/\b(?:git|gh)\b/.test(command)) return undefined;
@@ -205,6 +229,17 @@ export function bashCall(command: string): GitHubCall | undefined {
       else if (noun === 'release' && verb === 'create') {
         op = 'release_create';
         if (has('--draft', '-d')) call.draft = true;
+      }
+      if (noun === 'project' && verb && !has('--web', '-w', '--help', '-h')) {
+        if (PROJECT_READS.has(verb)) op = 'project_read';
+        else if (PROJECT_CHANGES[verb] && !has('--undo')) {
+          op = 'project_change';
+          call.boardAction = PROJECT_CHANGES[verb];
+        }
+        if (op) {
+          call.project = projectNumberIn(rest);
+          call.owner = projectOwnerIn(rest);
+        }
       }
       if (!op) return;
       call.ops.push(op);
@@ -488,12 +523,26 @@ export function detectGitHubResult(
     const ci = read === 'pending' ? undefined : (read ?? (code !== undefined ? ciFromExit(call, code) : undefined));
     if (ci) return ciEvent(call, ci, r.branch);
   }
+  if (!r.isError && (ops.includes('project_change') || ops.includes('project_read'))) return boardEvent(call, text);
   if (ops.includes('push') && !call.noPush && !PUSH_FAIL.test(text)) {
     const to = PUSH_TO.exec(text);
     const m = to ? PUSH_OK.exec(text.slice(to.index)) : null;
     if (m) return { kind: 'push', branch: m[1].replace(/^refs\/heads\//, '') };
   }
   return undefined;
+}
+
+function boardEvent(call: GitHubCall, text: string): GitHubEvent {
+  const change = call.ops.includes('project_change');
+  const ev: GitHubEvent = { kind: change ? 'board_updated' : 'board_read' };
+  if (call.project !== undefined) ev.project = call.project;
+  if (call.owner) ev.owner = call.owner;
+  if (change) ev.action = call.boardAction ?? 'edited';
+  else {
+    const total = /"totalCount"\s*:\s*(\d{1,6})\b/.exec(text);
+    if (total) ev.items = Number(total[1]);
+  }
+  return ev;
 }
 
 function safeDecode(s: string): string {

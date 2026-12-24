@@ -251,3 +251,38 @@ describe('no parser do transcript', () => {
     expect(out).toEqual([]);
   });
 });
+
+describe('GitHub Projects (gh project)', () => {
+  it('leitura do board: número, dono e total de itens da saída JSON', () => {
+    expect(bash('gh project item-list 3 --owner tecnopampa --format json --limit 500', '{"items":[{"id":"PVTI_1"}],"totalCount":42}')).toEqual({
+      kind: 'board_read',
+      project: 3,
+      owner: 'tecnopampa',
+      items: 42,
+    });
+    expect(bash('gh project view 7 --owner=aurafinanceira', 'Title\nSprint\n')).toEqual({ kind: 'board_read', project: 7, owner: 'aurafinanceira' });
+    expect(bash('gh project item-list --limit 500 --owner slicefair 12 --format json | jq ".items | length"', '18\n')).toEqual({ kind: 'board_read', project: 12, owner: 'slicefair' });
+    expect(bash('gh project item-list --owner @me', 'x')).toEqual({ kind: 'board_read' });
+  });
+
+  it('mudança no board: adicionar, editar, arquivar e remover item', () => {
+    expect(bash('gh project item-add 3 --owner tecnopampa --url https://github.com/tecnopampa/api/issues/9', '')).toEqual({ kind: 'board_updated', project: 3, owner: 'tecnopampa', action: 'added' });
+    expect(bash('gh project item-create 3 --owner tecnopampa --title "Rascunho"', '')).toMatchObject({ kind: 'board_updated', action: 'added' });
+    expect(bash('gh project item-edit --id PVTI_1 --project-id PVT_1 --field-id F1 --single-select-option-id O1', '')).toEqual({ kind: 'board_updated', action: 'edited' });
+    expect(bash('gh project item-archive 3 --owner tecnopampa --id PVTI_1', '')).toMatchObject({ action: 'archived', project: 3 });
+    expect(bash('gh project item-delete 3 --owner tecnopampa --id PVTI_1', '')).toMatchObject({ action: 'removed' });
+  });
+
+  it('não dispara: comando com erro, listagens gerais, --web, desfazer o arquivamento e texto em echo', () => {
+    expect(bash('gh project item-list 3 --owner tecnopampa', 'HTTP 401: Bad credentials', { error: true })).toBeUndefined();
+    expect(bashCall('gh project list --owner tecnopampa')).toBeUndefined();
+    expect(bashCall('gh project field-list 3 --owner tecnopampa')).toBeUndefined();
+    expect(bashCall('gh project view 3 --owner tecnopampa --web')).toBeUndefined();
+    expect(bashCall('gh project item-archive 3 --owner tecnopampa --id PVTI_1 --undo')).toBeUndefined();
+    expect(bashCall('echo "gh project item-list 3"')).toBeUndefined();
+  });
+
+  it('o PR aberto no mesmo comando continua valendo antes do board', () => {
+    expect(bash('gh pr create --fill && gh project item-add 3 --owner acme --url x', 'https://github.com/acme/loja/pull/12\n')).toMatchObject({ kind: 'pr_opened', number: 12 });
+  });
+});

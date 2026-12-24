@@ -5,7 +5,8 @@ import { maskedCut, type MarkedDescription } from './activity';
 import type { NoticeLevel, RoomEffect } from './types';
 import { tr } from './i18n';
 
-export type GitHubEventKind = 'pr_opened' | 'pr_merged' | 'push' | 'ci_failed' | 'ci_passed' | 'release';
+export type GitHubEventKind = 'pr_opened' | 'pr_merged' | 'push' | 'ci_failed' | 'ci_passed' | 'release' | 'board_read' | 'board_updated';
+export type BoardAction = 'added' | 'edited' | 'archived' | 'removed';
 
 /** Um evento do GitHub visto num transcript (ou inventado pelo demo). */
 export interface GitHubEvent {
@@ -21,6 +22,10 @@ export interface GitHubEvent {
   /** Workflow ou checagem do CI (ex.: "CI", "build-test"). */
   workflow?: string;
   url?: string;
+  project?: number;
+  owner?: string;
+  action?: BoardAction;
+  items?: number;
 }
 
 /** Marcador (Activity.tool) das atividades sintetizadas a partir de eventos do GitHub. */
@@ -72,7 +77,8 @@ export function bannerOf(ev: GitHubEvent): string | undefined {
 
 /** Chave de deduplicação dos avisos (o mesmo PR/branch visto por dois comandos seguidos). */
 export function githubEventKey(ev: GitHubEvent): string {
-  return `${ev.kind}:${ev.number ?? ''}:${ev.branch ?? ''}:${ev.tag ?? ''}`;
+  const board = ev.kind === 'board_read' || ev.kind === 'board_updated' ? `:${ev.owner ?? ''}:${ev.project ?? ''}:${ev.action ?? ''}` : '';
+  return `${ev.kind}:${ev.number ?? ''}:${ev.branch ?? ''}:${ev.tag ?? ''}${board}`;
 }
 
 export interface GitHubEventText {
@@ -81,6 +87,12 @@ export interface GitHubEventText {
   level: NoticeLevel;
   /** Atividade do agente (feed e linha do tempo), com o marcador GITHUB_TOOL. */
   activity: MarkedDescription;
+}
+
+export function boardLabel(ev: Pick<GitHubEvent, 'project' | 'owner'>): string {
+  const owner = ev.owner ? clean(ev.owner, 24) : undefined;
+  if (ev.project !== undefined) return owner ? tr('board #{0} de {1}', [ev.project, owner]) : tr('board #{0}', [ev.project]);
+  return owner ? tr('board de {0}', [owner]) : tr('board do GitHub Projects');
 }
 
 /** Textos em PT-BR de um evento: aviso e atividade. */
@@ -131,6 +143,27 @@ export function describeGitHubEvent(ev: GitHubEvent, agentName: string, roomName
         level: 'success',
         activity: act('✅', what ? tr('CI passou: {0}', [what]) : tr('CI passou'), [ev.workflow, ev.branch, ev.url].filter(Boolean).join(' — ') || undefined),
       };
+    }
+    case 'board_read': {
+      const board = boardLabel(ev);
+      const count = ev.items === undefined ? undefined : ev.items === 1 ? tr('1 item no board') : tr('{0} itens no board', [ev.items]);
+      return {
+        notice: tr('📋 {0} conferiu o {1} em {2}', [agentName, board, roomName]),
+        level: 'info',
+        activity: act('📋', tr('Conferiu o {0}', [board]), count ?? 'GitHub Projects'),
+      };
+    }
+    case 'board_updated': {
+      const board = boardLabel(ev);
+      const [notice, text] =
+        ev.action === 'added'
+          ? [tr('📋 {0} adicionou um item ao {1} em {2}', [agentName, board, roomName]), tr('Adicionou um item ao {0}', [board])]
+          : ev.action === 'archived'
+            ? [tr('📋 {0} arquivou um item do {1} em {2}', [agentName, board, roomName]), tr('Arquivou um item do {0}', [board])]
+            : ev.action === 'removed'
+              ? [tr('📋 {0} removeu um item do {1} em {2}', [agentName, board, roomName]), tr('Removeu um item do {0}', [board])]
+              : [tr('📋 {0} atualizou um item do {1} em {2}', [agentName, board, roomName]), tr('Atualizou um item do {0}', [board])];
+      return { notice, level: 'info', activity: act('📋', text, 'GitHub Projects') };
     }
   }
 }

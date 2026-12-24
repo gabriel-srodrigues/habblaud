@@ -43,6 +43,7 @@ export const OFFLINE_GRACE_MS = 20_000;
 export const DONE_GRACE_MS = 25_000;
 export const SLOT_COOLDOWN_MS = 30_000;
 export const NOTICE_DEDUPE_MS = 10_000;
+export const BOARD_READ_DEDUPE_MS = 600_000;
 /** Aviso "está esperando o shell": no máximo um a cada 10 min por agente. */
 export const SHELL_NOTICE_DEDUPE_MS = 600_000;
 /** Evento do GitHub mais velho que isto (linha antiga relida) não anima a sala nem gera aviso. */
@@ -616,7 +617,7 @@ export class Office {
     if (!live) return;
     // o mesmo CI visto de novo (gh run view depois do watch) não repete o aviso por 2 min
     const ci = ev.kind === 'ci_failed' || ev.kind === 'ci_passed';
-    this.notice('github', id, d.level, d.notice, info.roomId, { dedupeKey: `${info.roomId}|gh|${githubEventKey(ev)}`, dedupeMs: ci ? 120_000 : NOTICE_DEDUPE_MS });
+    this.notice('github', id, d.level, d.notice, info.roomId, { dedupeKey: `${info.roomId}|gh|${githubEventKey(ev)}`, dedupeMs: ci ? 120_000 : ev.kind === 'board_read' ? BOARD_READ_DEDUPE_MS : NOTICE_DEDUPE_MS });
     if (this.effects.apply(info.roomId, ev, now, id)) this.markDirty();
   }
 

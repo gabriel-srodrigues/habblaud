@@ -38,6 +38,11 @@ do meio (0.**3**.0).
   World. No Docker, o `npm run docker:up` passa a montar `agents/` da conta, somente leitura (os agentes dos projetos
   ficam de fora, porque o container não alcança as pastas); `HABBLAUD_AGENT_DEFS=0` desliga a leitura e a montagem.
   A rota é `GET /api/agent-defs`.
+- **Caixa de pedidos para responder.** Quando há pedido de permissão ou pergunta aberta, a barra superior ganha um
+  botão com a contagem (vermelha se algum é de risco alto). Ele abre a lista de todos os pedidos de todas as salas, do
+  mais antigo ao mais recente: quem pediu, o tipo do agente, quem chamou o subagente e a tarefa dele, a sala, há quanto
+  tempo espera, a explicação com o risco e quantos pedidos do mesmo agente estão na fila. Clicar leva ao cartão para
+  responder. O contador "esperando" e a tecla **P** continuam como eram.
 
 ### Corrigido
 

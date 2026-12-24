@@ -72,8 +72,10 @@ function panel(feed: FeedItem[] = [], agents: AgentInfo[] = []) {
   let social!: (e: SocialEvent) => void;
   const snapshot = { agents, rooms: [] };
   const prefs = { hiddenAccounts: [] as string[] };
+  const types = new Set<string>();
   let open = true;
   const ctx = {
+    typeFilter: types,
     store: { feed, snapshot, on: (event: string, cb: typeof receive) => { if (event === 'feed') receive = cb; } },
     world: { onSocialEvent: (cb: typeof social) => { social = cb; } },
     prefs, agent: (id: string) => snapshot.agents.find((a) => a.id === id), account: () => undefined,
@@ -82,7 +84,7 @@ function panel(feed: FeedItem[] = [], agents: AgentInfo[] = []) {
   const view = new FeedPanel(ctx);
   view.render();
   const el = (name: string) => elements.find((e) => e.className === name)!;
-  return { view, receive: (fresh: FeedItem[]) => receive(fresh), social: (e: SocialEvent) => social(e), snapshot, prefs, close: () => { open = false; },
+  return { view, receive: (fresh: FeedItem[]) => receive(fresh), social: (e: SocialEvent) => social(e), snapshot, prefs, types, close: () => { open = false; },
     scroller: el('ui-feed__scroll'), list: el('ui-feed__list'), pill: el('ui-feed__new') };
 }
 
@@ -95,6 +97,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setLocale('pt-BR');
+});
+
+describe('FeedPanel com filtro de tipo de agente', () => {
+  it('mostra só os eventos dos agentes do tipo escolhido e avisa do filtro', () => {
+    const dev = { ...agent('dev'), agentType: 'backend-developer' };
+    const outro = agent('outro');
+    const p = panel([item('e1', dev), item('e2', outro)], [dev, outro]);
+    const filter = elements.find((e) => e.className === 'ui-feed__filter')!;
+    expect(p.list.children).toHaveLength(2);
+    p.types.add('backend-developer');
+    p.view.render();
+    expect(p.list.children).toHaveLength(1);
+    expect(filter.title).toBe('Só backend-developer (filtro da barra lateral)');
+    p.types.clear();
+    p.view.render();
+    expect(p.list.children).toHaveLength(2);
+    expect(filter.hidden).toBe(true);
+  });
 });
 
 describe('FeedPanel pausado', () => {

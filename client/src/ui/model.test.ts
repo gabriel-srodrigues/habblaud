@@ -13,6 +13,8 @@ import {
   matchesQuery,
   mergeHistory,
   roleLabel,
+  typeChips,
+  matchesTypes,
   roleBadgeText,
   agentTags,
   originLabel,
@@ -244,6 +246,42 @@ describe('utilidades', () => {
     expect(matchesQuery(dev, undefined, undefined, 'backend-dev')).toBe(true);
     expect(matchesQuery(dev, undefined, undefined, 'agent-a1')).toBe(true);
     expect(matchesQuery(dev, undefined, undefined, 'frontend')).toBe(false);
+  });
+
+  it('typeChips: tipos presentes com contagem, cadastrados primeiro; o selecionado continua mesmo sem ninguém', () => {
+    const list = [
+      agent({ id: 's:1', roomId: 'r', kind: 'sub', agentType: 'Explore' }),
+      agent({ id: 's:2', roomId: 'r', kind: 'sub', agentType: 'Explore' }),
+      agent({ id: 's:3', roomId: 'r', kind: 'sub', agentType: 'backend-developer', customAgent: true }),
+      agent({ id: 's:4', roomId: 'r', kind: 'sub', agentType: 'saindo', status: 'offline' }),
+      agent({ id: 'm:1', roomId: 'r' }),
+    ];
+    expect(typeChips(list)).toEqual([
+      { type: 'backend-developer', count: 1, custom: true },
+      { type: 'Explore', count: 2, custom: false },
+    ]);
+    expect(typeChips([], new Set(['Explore']))).toEqual([{ type: 'Explore', count: 0, custom: false }]);
+  });
+
+  it('groupRooms com filtro de tipo: fica o subagente do tipo, com o principal dele; a sala sem ninguém do tipo sai', () => {
+    const snap = {
+      rooms: [
+        { id: 'r1', name: 'loja', path: '/p/loja', slot: 0, seed: 1, createdAt: 0 },
+        { id: 'r2', name: 'api', path: '/p/api', slot: 1, seed: 2, createdAt: 0 },
+      ] as RoomInfo[],
+      accounts: [],
+      agents: [
+        agent({ id: 'm1', roomId: 'r1' }),
+        agent({ id: 's1', roomId: 'r1', kind: 'sub', parentId: 'm1', agentType: 'backend-developer' }),
+        agent({ id: 's2', roomId: 'r1', kind: 'sub', parentId: 'm1', agentType: 'Explore' }),
+        agent({ id: 'm2', roomId: 'r2' }),
+      ],
+    };
+    const groups = groupRooms(snap, { query: '', hiddenAccounts: new Set(), types: new Set(['backend-developer']) });
+    expect(groups.map((g) => g.room.id)).toEqual(['r1']);
+    expect(groups[0].nodes.map((n) => [n.agent.id, n.subs.map((s) => s.id), n.subTotal])).toEqual([['m1', ['s1'], 2]]);
+    expect(matchesTypes({ agentType: 'Explore' }, new Set())).toBe(true);
+    expect(matchesTypes({}, new Set(['Explore']))).toBe(false);
   });
 
   it('roleLabel', () => {

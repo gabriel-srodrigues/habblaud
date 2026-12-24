@@ -3995,4 +3995,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Por tipo de agente": "Por tipo de agente",
   "Subagentes e sessões abertas com --agent, pelo tipo com que foram chamados": "Subagentes y sesiones abiertas con --agent, por el tipo con el que fueron llamados",
   "Nenhum agente com tipo neste dia.": "Ningún agente con tipo este día.",
+  "Filtrar por tipo de agente": "Filtrar por tipo de agente",
+  "Voltar a mostrar todos os agentes": "Volver a mostrar todos los agentes",
+  "Mostrar só os agentes do tipo {0} na lista e no feed": "Mostrar solo los agentes del tipo {0} en la lista y en el feed",
+  "Nenhum agente dos tipos selecionados no momento.": "Ningún agente de los tipos seleccionados por ahora.",
+  "Nenhum evento dos tipos de agente selecionados.": "Ningún evento de los tipos de agente seleccionados.",
+  "Só {0} (filtro da barra lateral)": "Solo {0} (filtro de la barra lateral)",
 };

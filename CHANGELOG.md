@@ -27,6 +27,9 @@ do meio (0.**3**.0).
   quantas execuções teve no dia, o tempo trabalhando, a média por execução, os tokens, as esperas e quanto tempo ficou
   esperando você aprovar uma permissão. O destaque do dia também diz o tempo total esperando permissões, e cada linha
   de **Maiores esperas** mostra o tipo do agente. Os dias já gravados continuam abrindo; só não têm a quebra por tipo.
+- **Filtro por tipo de agente.** Com agentes de tipo no escritório, a barra lateral mostra um botão por tipo (os
+  cadastrados primeiro, com a contagem). Clicar deixa na lista e no feed só os agentes daquele tipo, junto do
+  principal que os chamou; **Limpar filtros** desfaz.
 - **A linha do tempo guarda o tipo, a origem e o worktree** de cada agente, para o replay mostrar os mesmos selos.
 
 ### Corrigido

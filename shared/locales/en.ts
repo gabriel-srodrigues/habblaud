@@ -3994,4 +3994,10 @@ export const EN: Readonly<Record<string, string>> = {
   "Por tipo de agente": "By agent type",
   "Subagentes e sessões abertas com --agent, pelo tipo com que foram chamados": "Subagents and sessions opened with --agent, by the type they were called with",
   "Nenhum agente com tipo neste dia.": "No typed agents on this day.",
+  "Filtrar por tipo de agente": "Filter by agent type",
+  "Voltar a mostrar todos os agentes": "Show all agents again",
+  "Mostrar só os agentes do tipo {0} na lista e no feed": "Show only {0} agents in the list and the feed",
+  "Nenhum agente dos tipos selecionados no momento.": "No agents of the selected types right now.",
+  "Nenhum evento dos tipos de agente selecionados.": "No events from the selected agent types.",
+  "Só {0} (filtro da barra lateral)": "Only {0} (sidebar filter)",
 };

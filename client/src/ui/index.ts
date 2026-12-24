@@ -82,6 +82,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
 
   /** Agentes dispensados agora (já com os subagentes deles); refeito a cada quadro em syncDismissed. */
   let dismissed: ReadonlySet<string> = new Set();
+  let typeFilter: ReadonlySet<string> = new Set();
 
   const live = h('div', { class: 'ui-sr', role: 'status', attrs: { 'aria-live': 'polite' } });
 
@@ -125,6 +126,20 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
     },
     restoreDismissed() {
       ctx.updatePrefs({ dismissedAgents: [] });
+    },
+    get typeFilter() {
+      return typeFilter;
+    },
+    toggleTypeFilter(type) {
+      const next = new Set(typeFilter);
+      if (!next.delete(type)) next.add(type);
+      typeFilter = next;
+      invalidate();
+    },
+    clearTypeFilter() {
+      if (!typeFilter.size) return;
+      typeFilter = new Set();
+      invalidate();
     },
     now: () => timelapse?.replayTime ?? Date.now() + skew,
     account: (id) => store.snapshot?.accounts.find((a) => a.id === id),

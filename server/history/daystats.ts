@@ -8,6 +8,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentInfo, OfficeSnapshot } from '../../shared/types';
+import type { AgentUsage } from '../../shared/agentdefs';
 import {
   addDays,
   dayKeyOf,
@@ -184,6 +185,20 @@ export class DayStatsService {
       if (d) datas.push(d);
     }
     return { source: src, demoAvailable: this.demo !== null, today, serverTime: now, stats: queryDay(datas, day, tz, now) };
+  }
+
+  typeUsage(tz = this.tz): Map<string, AgentUsage> {
+    const out = new Map<string, AgentUsage>();
+    for (const day of this.days(tz).days) {
+      for (const t of this.day(day, tz, 'real')?.stats.types ?? []) {
+        const runs = t.sessions + t.subagents;
+        if (!runs) continue;
+        const cur = out.get(t.type);
+        if (cur) cur.runs += runs;
+        else out.set(t.type, { runs, lastDay: day });
+      }
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- disco

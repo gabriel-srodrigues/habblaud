@@ -987,6 +987,7 @@ Todo funciona sin configurar nada. Si necesitas ajustar algo, usa variables de e
 | `HABBLAUD_EXTERNAL_TTL` | `30` | Minutos sin eventos hasta que un agente externo se va solo (1 a 1440).|
 | `HABBLAUD_CODEX_APPSERVER` | activado (solo en modo Node, con la terminal) | `0` desactiva el canal paralelo: aprobar desde la oficina las solicitudes del `codex` en la terminal conectada al daemon (consulta [Codex](#codex)). |
 | `HABBLAUD_UPDATE_CHECK` | activada | `0` desactiva la comprobación de versión nueva (una consulta a las releases del repositorio en GitHub cada 6 h). |
+| `HABBLAUD_AGENT_DEFS` | activada | `0` desactiva la lectura de las definiciones de agentes (`<cuenta>/agents/*.md` y, fuera de Docker, `.claude/agents/` de los proyectos abiertos; solo la cabecera, nunca el prompt) de la tarjeta **Agentes registrados** de Mi día. En Docker, `docker:up` deja de montar `agents/`. |
 | `HABBLAUD_LANG` | idioma del sistema (salvo inglés); si no, `pt-BR` | Idioma de los textos que arma el servidor (actividades, avisos, logs): `pt-BR`, `en`, `es` o `fr`. La interfaz sigue al navegador o la elección en Configuración › Idioma. Consulta [Idiomas](#idiomas). |
 | `HABBLAUD_ACCOUNTS` | — | JSON para personalizar el nombre, la letra o el color, emparejado por el nombre de la carpeta de la cuenta. P. ej.: `[{"id":".claude-conta2","name":"Trabalho","short":"T","color":"#5cc97b"}]`. |
 
@@ -1172,6 +1173,7 @@ mod/      o mod do Habblaud e os plugins de permissões e de mensagens (plugins 
 | `GET /api/sessions/:conta/:sessionId/terminal` | SSE de la conversación de una sesión del historial (mismo protocolo que la terminal); solo con acceso local. |
 | `GET /api/stats?day=AAAA-MM-DD` | Estadísticas de Mi día (tiempo por estado, proyectos, cuentas, horas, esperas, tokens y costo). |
 | `GET /api/stats/days` | Días con estadísticas (los últimos 30). |
+| `GET /api/agent-defs` | Agentes registrados: nombre, descripción, herramientas, modelo, aislamiento, memoria y skills de la cabecera de cada definición, con las ejecuciones de los últimos 30 días. Nunca el prompt. |
 | `GET /api/timeline/days` | Días grabados para el timelapse, con el tamaño y la hora del primer y del último registro. |
 | `GET /api/timeline/:dia` | Línea de tiempo de un día (`AAAA-MM-DD`), en JSONL (con gzip). |
 | `GET /api/health` | Salud: versión, demostración, Docker, terminal, responder y enviar mensajes desde la oficina, fuentes y estado del uso de cada cuenta. |
@@ -1194,6 +1196,7 @@ Más detalles del servidor en [`server/README.md`](server/README.md).
 | --- | --- | --- |
 | `<conta>/sessions/` | `/claude/<conta>/sessions` (solo lectura) | Sesiones abiertas y sus estados. |
 | `<conta>/projects/` | `/claude/<conta>/projects` (solo lectura) | Transcripts de las sesiones y de los subagentes. |
+| `<conta>/agents/` | `/claude/<conta>/agents` (solo lectura) | Definiciones de agentes (solo se lee la cabecera de cada `.md`). `HABBLAUD_AGENT_DEFS=0` la deja fuera. |
 | `~/.habblaud/usage/` | `/usage` (solo lectura) | Uso capturado por el mod (o por el tap de statusline). |
 | `<pasta do Codex>/sessions/`, `archived_sessions/`, `thread-writer-locks/` y `session_index.jsonl` | `/codex/<conta>/...` (solo lectura) | Conversaciones de Codex, bloqueos de las sesiones abiertas y nombres de las conversaciones. La carpeta de Codex sin `sessions/` se queda fuera. |
 | `~/.habblaud/codex-hook.key` | `/keys/codex-hook.key` (solo lectura) | Clave del hook de Codex (`docker:up` la crea si falta): en el contenedor, los eventos y solicitudes del hook llegan por la red de Docker y solo valen con la prueba de ella. En Linux con Docker Engine y tu uid distinto de 1000 (el del usuario del contenedor), la clave queda con modo 0640 y el contenedor recibe su grupo (`group_add`), para poder leerla, siempre que ese grupo sea solo tuyo (si no, `docker:up` avisa y la clave sigue en 0600). |

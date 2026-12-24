@@ -148,6 +148,19 @@ describe('API HTTP', () => {
     expect(((await (await fetch(`${env.base}/api/health`)).json()) as { updates: unknown }).updates).toEqual({ state: 'off', available: false });
   });
 
+  it('GET /api/agent-defs: 404 sem o leitor; com ele devolve as definições; só leitura', async () => {
+    expect((await fetch(`${env.base}/api/agent-defs`)).status).toBe(404);
+    const body = { defs: [{ name: 'api-reviewer', scope: 'user' as const, access: 'read' as const, runsCommands: true, usage: { runs: 0 } }], userScope: true, projectScope: false, days: 30 };
+    const other = await start({ agentDefs: () => body });
+    try {
+      expect(await (await fetch(`${other.base}/api/agent-defs`)).json()).toEqual(body);
+      expect((await fetch(`${other.base}/api/agent-defs`, { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(405);
+    } finally {
+      await other.close();
+      other.cleanup();
+    }
+  });
+
   it('com verificador: GET devolve o status e o POST pede uma verificação manual', async () => {
     const status: UpdateStatus = { state: 'ok', repo: 'dono/nome', checkedAt: 1, latest: '10.0.0', url: 'https://github.com/dono/nome/releases/tag/v10.0.0', available: true };
     const calls: { manual?: boolean }[] = [];

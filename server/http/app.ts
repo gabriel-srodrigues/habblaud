@@ -8,6 +8,7 @@ import { type CodexHookAuth, handleCodexEvent, handleCodexUsage, verifyHookCall 
 import { createProofChecker } from '../codex/key';
 import { handleExternalEvent } from '../external/http';
 import type { DayStatsService } from '../history/daystats';
+import type { AgentDefsResponse } from '../../shared/agentdefs';
 import type { Office } from '../model/office';
 import type { CodexLive } from '../sources/codex/live';
 import type { ExternalLive } from '../sources/external/source';
@@ -98,6 +99,7 @@ export interface ApiDeps {
   projects?: () => Promise<ProjectSize[]>;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
+  agentDefs?: () => AgentDefsResponse;
   /** Verificação de versão nova no GitHub (GET /api/updates, POST /api/updates/check; updates/checker.ts). */
   updates?: {
     status(): UpdateStatus;
@@ -732,6 +734,12 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       if (!isRead) methodNotAllowed(res, 'GET');
       else if (!deps.projects) sendJson(res, 200, { projects: [] });
       else deps.projects().then((projects) => sendJson(res, 200, { projects }), (err) => fail(res, err));
+      return true;
+    }
+    if (path === '/api/agent-defs') {
+      if (!isRead) methodNotAllowed(res, 'GET');
+      else if (!deps.agentDefs) sendJson(res, 404, { error: tr('rota desconhecida') });
+      else sendJson(res, 200, deps.agentDefs());
       return true;
     }
     if (path === '/api/stats' || path.startsWith('/api/stats/')) {

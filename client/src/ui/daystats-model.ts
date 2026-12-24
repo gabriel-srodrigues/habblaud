@@ -14,6 +14,7 @@ import {
   type TypeDayStats,
   type WaitDayStats,
 } from '../../../shared/daystats';
+import type { AgentDefinitionView, AgentDefsResponse } from '../../../shared/agentdefs';
 import { formatInt, formatTokens, formatUSD } from './format';
 import { intlLocale, tr } from '../../../shared/i18n';
 
@@ -315,6 +316,96 @@ export function typeRows(types: readonly TypeDayStats[]): TypeRow[] {
         t.permissionWaitMs > 0 ? formatAgentTime(t.permissionWaitMs) : '—',
       ],
     }));
+}
+
+// ---------------------------------------------------------------- agentes cadastrados
+
+export const AGENT_DEFS_URL = '/api/agent-defs';
+
+export interface AgentDefRow {
+  key: string;
+  name: string;
+  description: string;
+  access: string;
+  readOnly: boolean;
+  model: string;
+  isolation: string;
+  where: string;
+  runs: string;
+  last: string;
+  neverRan: boolean;
+}
+
+function pathTail(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
+export function agentAccessLabel(def: Pick<AgentDefinitionView, 'access' | 'runsCommands'>): string {
+  const base = def.access === 'read' ? tr('Só leitura') : tr('Edita arquivos');
+  return def.runsCommands ? tr('{0} · roda comandos', [base]) : base;
+}
+
+export function agentDefHead(days: number): string[] {
+  return [tr('Agente'), tr('Acesso'), tr('Modelo'), tr('Isolamento'), tr('Onde'), tr('Execuções ({0} dias)', [days]), tr('Última execução')];
+}
+
+export function agentDefRows(defs: readonly AgentDefinitionView[], today: string, accountName: (id: string) => string = (id) => id): AgentDefRow[] {
+  const accounts = new Set(defs.filter((d) => d.scope === 'user').map((d) => d.account));
+  return defs.map((d) => ({
+    key: `${d.scope}:${d.project ?? d.account ?? ''}:${d.name}`,
+    name: d.name,
+    description: d.description ?? '',
+    access: agentAccessLabel(d),
+    readOnly: d.access === 'read',
+    model: !d.model || d.model === 'inherit' ? tr('o da sessão') : d.model,
+    isolation: d.isolation === 'worktree' ? tr('worktree próprio') : (d.isolation ?? '—'),
+    where:
+      d.scope === 'project'
+        ? tr('Projeto {0}', [pathTail(d.project ?? '')])
+        : accounts.size > 1 && d.account
+          ? tr('Conta {0}', [accountName(d.account)])
+          : tr('Todas as pastas'),
+    runs: d.usage.runs ? formatInt(d.usage.runs) : '—',
+    last: d.usage.lastDay ? dayLabel(d.usage.lastDay, today) : tr('Nunca rodou'),
+    neverRan: !d.usage.runs,
+  }));
+}
+
+export function agentDefsSummary(res: Pick<AgentDefsResponse, 'defs' | 'days'>): string {
+  const total = res.defs.length;
+  const readOnly = res.defs.filter((d) => d.access === 'read').length;
+  const idle = res.defs.filter((d) => !d.usage.runs).length;
+  const parts = [
+    total === 1 ? tr('1 agente') : tr('{0} agentes', [formatInt(total)]),
+    tr('{0} só leitura', [formatInt(readOnly)]),
+    tr('{0} editam arquivos', [formatInt(total - readOnly)]),
+  ];
+  if (idle) parts.push(idle === 1 ? tr('1 não rodou em {0} dias', [res.days]) : tr('{0} não rodaram em {1} dias', [formatInt(idle), res.days]));
+  return parts.join(' · ');
+}
+
+const DEMO_AGENT_DEFS: Array<Omit<AgentDefinitionView, 'usage'>> = [
+  { name: 'code-reviewer', scope: 'user', tools: ['Read', 'Grep', 'Glob', 'Bash'], model: 'inherit', access: 'read', runsCommands: true },
+  { name: 'docs-writer', scope: 'user', tools: ['Read', 'Edit', 'Write'], model: 'haiku', access: 'write', runsCommands: false },
+  { name: 'test-writer', scope: 'user', tools: ['Read', 'Edit', 'Write', 'Bash'], model: 'sonnet', isolation: 'worktree', access: 'write', runsCommands: true },
+];
+
+export function demoAgentDefs(types: readonly TypeDayStats[], day: string): AgentDefsResponse {
+  const runs = new Map(types.map((t) => [t.type, t.sessions + t.subagents]));
+  const describe: Record<string, string> = {
+    'code-reviewer': tr('Revisa as mudanças antes do PR.'),
+    'docs-writer': tr('Atualiza a documentação.'),
+    'test-writer': tr('Escreve os testes da funcionalidade.'),
+  };
+  return {
+    defs: DEMO_AGENT_DEFS.map((d) => {
+      const n = runs.get(d.name) ?? 0;
+      return { ...d, description: describe[d.name], usage: n ? { runs: n, lastDay: day } : { runs: 0 } };
+    }),
+    userScope: true,
+    projectScope: true,
+    days: 30,
+  };
 }
 
 // ---------------------------------------------------------------- maiores esperas

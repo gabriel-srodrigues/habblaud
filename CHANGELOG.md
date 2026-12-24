@@ -31,6 +31,13 @@ do meio (0.**3**.0).
   cadastrados primeiro, com a contagem). Clicar deixa na lista e no feed só os agentes daquele tipo, junto do
   principal que os chamou; **Limpar filtros** desfaz.
 - **A linha do tempo guarda o tipo, a origem e o worktree** de cada agente, para o replay mostrar os mesmos selos.
+- **Agentes cadastrados no Meu dia.** Um cartão novo lista os agentes que você definiu em `agents/` da conta e em
+  `.claude/agents/` dos projetos abertos: o que cada um pode fazer (só leitura ou edita arquivos, roda comandos), o
+  modelo, se trabalha num worktree próprio, quantas vezes rodou nos últimos 30 dias e quando foi a última, com os que
+  nunca rodaram à vista. O Habblaud lê só o cabeçalho de cada definição, nunca o prompt, e nada disso vai ao Habblaud
+  World. No Docker, o `npm run docker:up` passa a montar `agents/` da conta, somente leitura (os agentes dos projetos
+  ficam de fora, porque o container não alcança as pastas); `HABBLAUD_AGENT_DEFS=0` desliga a leitura e a montagem.
+  A rota é `GET /api/agent-defs`.
 
 ### Corrigido
 

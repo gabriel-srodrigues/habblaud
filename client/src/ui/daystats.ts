@@ -18,6 +18,7 @@ import {
   type TimedStatus,
 } from '../../../shared/daystats';
 import { seedDemoHistory } from '../../../shared/demo/daystats';
+import type { AgentDefsResponse } from '../../../shared/agentdefs';
 import type { OfficeStore } from '../net/store';
 import type { UiComponent, UiContext } from './context';
 import { h, iconButton, setAttr, setHidden, setStyleVar, setText } from './dom';
@@ -40,6 +41,11 @@ import {
   waitRows,
   typeHead,
   typeRows,
+  AGENT_DEFS_URL,
+  agentDefHead,
+  agentDefRows,
+  agentDefsSummary,
+  demoAgentDefs,
   type HourColumn,
   type RoomRow,
 } from './daystats-model';
@@ -123,6 +129,7 @@ export class DayPanel implements UiComponent {
   private readonly tz = systemTimeZone();
   private days: StatsDaysResponse | null = null;
   private data: DayStatsResponse | null = null;
+  private defs: AgentDefsResponse | null = null;
   private day: string | null = null;
   /** Fonte escolhida pelo usuário (sem escolha: o servidor decide; com o demo ligado, o demo). */
   private sourcePref: StatsSource | undefined;
@@ -261,9 +268,10 @@ export class DayPanel implements UiComponent {
         if (this.sourcePref === 'demo' && !days.demoAvailable) this.sourcePref = undefined;
       }
       const day = this.day ?? this.days.today;
-      const res = await this.source.day(day, this.tz, this.sourcePref);
+      const [res, defs] = await Promise.all([this.source.day(day, this.tz, this.sourcePref), this.loadDefs()]);
       if (seq !== this.seq) return;
       this.data = res;
+      this.defs = res.source === 'demo' ? demoAgentDefs(res.stats.types, res.stats.day) : defs;
       this.day = res.stats.day;
       this.error = null;
       this.renderAll();
@@ -285,6 +293,11 @@ export class DayPanel implements UiComponent {
         }
       }
     }
+  }
+
+  private loadDefs(): Promise<AgentDefsResponse | null> {
+    if (this.ctx.store.mock) return Promise.resolve(null);
+    return getJson<AgentDefsResponse>(AGENT_DEFS_URL).catch(() => null);
   }
 
   private stopTimer(): void {
@@ -344,6 +357,7 @@ export class DayPanel implements UiComponent {
             : tr('Nada registrado neste dia.'),
         }),
       );
+      if (this.defs) out.push(this.agentDefsCard(this.defs, res.today));
       return out;
     }
     out.push(this.legend());
@@ -351,6 +365,7 @@ export class DayPanel implements UiComponent {
     out.push(this.roomsCard(roomRows(stats.rooms, this.visible)));
     out.push(this.waitsCard(waitRows(stats.waits, clock), res));
     out.push(this.typesCard(typeRows(stats.types)));
+    if (this.defs) out.push(this.agentDefsCard(this.defs, res.today));
     out.push(this.accountsCard(res));
     return out;
   }
@@ -620,6 +635,67 @@ export class DayPanel implements UiComponent {
       return c.el;
     }
     c.body.append(this.table(typeHead(), rows.map((r) => r.cells), tr('Por tipo de agente')));
+    return c.el;
+  }
+
+  private agentDefsCard(res: AgentDefsResponse, today: string): HTMLElement {
+    const c = this.card(
+      'agent-defs',
+      tr('Agentes cadastrados'),
+      tr('Os agentes definidos em agents/ da conta e em .claude/agents/ dos projetos abertos, com o que cada um pode fazer e quando rodou'),
+    );
+    if (!res.userScope && !res.defs.length) {
+      c.body.append(
+        h('p', {
+          class: 'ui-day__muted',
+          text: tr('O Habblaud não encontrou a pasta agents/ em nenhuma conta. No Docker, ela é montada pelo npm run docker:up: rode-o de novo depois de atualizar.'),
+        }),
+      );
+      return c.el;
+    }
+    if (!res.defs.length) {
+      c.body.append(h('p', { class: 'ui-day__muted', text: tr('Nenhum agente cadastrado.') }));
+      return c.el;
+    }
+    const rows = agentDefRows(res.defs, today, (id) => this.ctx.account(id)?.name ?? id);
+    const head = agentDefHead(res.days);
+    const numeric = (i: number) => i === 5;
+    c.body.append(
+      h('p', { class: 'ui-day__kpi-sub', text: agentDefsSummary(res) }),
+      h(
+        'div',
+        { class: 'ui-day__table-wrap' },
+        h(
+          'table',
+          { class: 'ui-day__table ui-day__table--defs' },
+          h('caption', { class: 'ui-sr', text: tr('Agentes cadastrados') }),
+          h('thead', {}, h('tr', {}, ...head.map((t, i) => h('th', { text: t, attrs: { scope: 'col', class: numeric(i) ? 'is-num' : undefined } })))),
+          h(
+            'tbody',
+            {},
+            ...rows.map((r) =>
+              h(
+                'tr',
+                { class: r.neverRan ? 'is-idle' : undefined },
+                h(
+                  'th',
+                  { attrs: { scope: 'row' } },
+                  h('span', { class: 'ui-day__def-name', text: r.name }),
+                  r.description ? h('span', { class: 'ui-day__def-desc', text: r.description }) : null,
+                ),
+                h('td', {}, h('span', { class: `ui-day__def-access ${r.readOnly ? 'is-read' : 'is-write'}`, text: r.access })),
+                h('td', { text: r.model }),
+                h('td', { text: r.isolation }),
+                h('td', { text: r.where }),
+                h('td', { class: 'is-num', text: r.runs }),
+                h('td', { text: r.last }),
+              ),
+            ),
+          ),
+        ),
+      ),
+      h('p', { class: 'ui-day__muted ui-day__def-note', text: tr('O Habblaud lê só o cabeçalho de cada definição (nunca o prompt) e conta as execuções que viu enquanto estava rodando.') }),
+    );
     return c.el;
   }
 

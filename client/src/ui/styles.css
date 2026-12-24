@@ -7954,6 +7954,53 @@ html.is-replay #world {
   font-variant-numeric: tabular-nums;
 }
 
+.ui-day__table--defs tbody th {
+  max-width: 340px;
+  white-space: normal;
+}
+
+.ui-day__def-name {
+  display: block;
+}
+
+.ui-day__def-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ui-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ui-day__def-access {
+  padding: 1px 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+
+.ui-day__def-access.is-read {
+  color: var(--ui-muted);
+}
+
+.ui-day__def-access.is-write {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+
+.ui-day__table--defs tr.is-idle td:last-child {
+  color: var(--ui-muted);
+}
+
+.ui-day__def-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+}
+
 /* Dica: o valor primeiro, o status depois, com um traço da cor do status. */
 .ui-day__tip {
   position: absolute;

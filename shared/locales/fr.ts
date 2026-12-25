@@ -4070,4 +4070,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Removeu um item do {0}": "A retiré un élément du {0}",
   "📋 {0} atualizou um item do {1} em {2}": "📋 {0} a mis à jour un élément du {1} dans {2}",
   "Atualizou um item do {0}": "A mis à jour un élément du {0}",
+  "Não foi possível abrir o terminal.": "Impossible d'ouvrir le terminal.",
+  "{0} Recarregue a página para tentar de novo.": "{0} Rechargez la page pour réessayer.",
 };

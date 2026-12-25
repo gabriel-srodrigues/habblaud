@@ -51,6 +51,9 @@ do meio (0.**3**.0).
 
 ### Corrigido
 
+- **Janela que não carrega avisa na tela.** Quando o Meu dia, o timelapse, o terminal ou o Habblaud World não
+  conseguiam ser baixados (página aberta antes de uma atualização, rede caída), o clique não fazia nada visível.
+  Agora aparece o aviso com o botão **Recarregar agora**.
 - **Título sem etiqueta de máquina.** Uma mensagem encaminhada por outra sessão (`<relay …>`, `<wake …>`) virava o
   título da sessão, cru. Agora o título fica como estava e a atividade mostra o texto de dentro.
 

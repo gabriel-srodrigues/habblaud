@@ -72,6 +72,7 @@ export interface UiContext {
   isNarrow(): boolean;
   /** Anuncia um texto para leitores de tela. */
   announce(text: string): void;
+  loadFailed(text: string): void;
   focusSearch(): void;
   /** Abre a ajuda; com `section`, rola até ela (ex.: "usage" = Contas e uso). */
   openHelp(section?: HelpSection): void;

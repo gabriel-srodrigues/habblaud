@@ -12,6 +12,7 @@ import './styles.css';
 import type { OfficeStore } from '../net/store';
 import type { Selection, WorldApi } from '../world/api';
 import type { PanelName, TerminalRouter, UiComponent, UiContext } from './context';
+import { AdrLauncher } from './adrs-launcher';
 import { DayLauncher } from './daystats-launcher';
 import { ProjectCity } from './project-city';
 import { RoomRenamer } from './roomrename';
@@ -327,6 +328,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   help = new HelpDialog();
   const day = new DayLauncher(ctx, (el) => root.append(el));
   topbar.addPanelButton(day.button);
+  const adrs = new AdrLauncher(ctx, (el) => root.append(el));
+  topbar.addPanelButton(adrs.button);
   // Cidade dos projetos: um prédio por projeto; clicar mostra no escritório só as salas dele (o selo na barra desfaz).
   const projectCity = new ProjectCity(ctx);
   topbar.addPanelButton(projectCity.button);
@@ -358,7 +361,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   }));
   drawer.onLayoutChange = () => applyLayout();
 
-  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, inbox, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
+  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, inbox, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, adrs, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
   if (scene) components.push(scene);
   root.append(worldSocial.el);
   components.push(worldSocial);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentAccess, agentRunsCommands, parseAgentDefinition, parseFrontmatter, splitList } from './agentdefs';
+import { agentAccess, agentDefDetailUrl, agentDefKey, agentRunsCommands, parseAgentDefinition, parseAgentFile, parseFrontmatter, splitList } from './agentdefs';
 
 const doc = (frontmatter: string, body = 'Você é um revisor.\nSegredo do prompt: nunca sai daqui.') => `---\n${frontmatter}\n---\n\n${body}\n`;
 
@@ -77,5 +77,31 @@ describe('parseAgentDefinition', () => {
     expect(def.description!.length).toBe(400);
     expect(def).toMatchObject({ access: 'read', runsCommands: false });
     expect(parseAgentDefinition('Sem frontmatter', 'x')).toBeNull();
+  });
+});
+
+describe('parseAgentFile', () => {
+  it('devolve todos os campos do cabeçalho, na ordem do arquivo, e o prompt inteiro', () => {
+    const file = parseAgentFile(doc('name: api-reviewer\ntools: [Read, Grep]\neffort: high\ncolor: blue', 'Você é um revisor.\n\n---\n\nSegunda parte.'))!;
+    expect(file.fields).toEqual([
+      { key: 'name', value: 'api-reviewer' },
+      { key: 'tools', value: ['Read', 'Grep'] },
+      { key: 'effort', value: 'high' },
+      { key: 'color', value: 'blue' },
+    ]);
+    expect(file.prompt).toBe('Você é um revisor.\n\n---\n\nSegunda parte.');
+  });
+
+  it('sem prompt devolve texto vazio; sem frontmatter não é agente', () => {
+    expect(parseAgentFile('---\nname: x\n---\n')!.prompt).toBe('');
+    expect(parseAgentFile('Sem frontmatter')).toBeNull();
+  });
+
+  it('a chave e o endereço do detalhe identificam o agente pelo escopo, dono e nome', () => {
+    const def = { name: 'da loja', scope: 'project' as const, project: '/Users/fulano/dev/loja' };
+    expect(agentDefKey(def)).toBe('project:/Users/fulano/dev/loja:da loja');
+    const url = new URL(agentDefDetailUrl(def), 'http://x');
+    expect(url.pathname).toBe('/api/agent-defs/detail');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ scope: 'project', owner: '/Users/fulano/dev/loja', name: 'da loja' });
   });
 });

@@ -988,7 +988,8 @@ Todo funciona sin configurar nada. Si necesitas ajustar algo, usa variables de e
 | `HABBLAUD_EXTERNAL_TTL` | `30` | Minutos sin eventos hasta que un agente externo se va solo (1 a 1440).|
 | `HABBLAUD_CODEX_APPSERVER` | activado (solo en modo Node, con la terminal) | `0` desactiva el canal paralelo: aprobar desde la oficina las solicitudes del `codex` en la terminal conectada al daemon (consulta [Codex](#codex)). |
 | `HABBLAUD_UPDATE_CHECK` | activada | `0` desactiva la comprobación de versión nueva (una consulta a las releases del repositorio en GitHub cada 6 h). |
-| `HABBLAUD_AGENT_DEFS` | activada | `0` desactiva la lectura de las definiciones de agentes (`<cuenta>/agents/*.md` y, fuera de Docker, `.claude/agents/` de los proyectos abiertos; solo la cabecera, nunca el prompt) de la tarjeta **Agentes registrados** de Mi día. En Docker, `docker:up` deja de montar `agents/`. |
+| `HABBLAUD_AGENT_DEFS` | activada | `0` desactiva la lectura de las definiciones de agentes (`<cuenta>/agents/*.md` y, fuera de Docker, `.claude/agents/` de los proyectos abiertos; la lista usa solo la cabecera; el prompt se lee únicamente cuando abres la configuración de un agente, nunca por el acceso remoto) de la tarjeta **Agentes registrados** de Mi día. En Docker, `docker:up` deja de montar `agents/`. |
+| `HABBLAUD_ADR_DIR` | desactivada | Carpeta con tus ADR (archivos `.md`). Con ella definida, la barra superior gana el botón **ADRs**, que abre una ventana de solo lectura para recorrer y leer los documentos (nunca por el acceso remoto). En Docker, `docker:up` monta la carpeta en solo lectura. |
 | `HABBLAUD_LANG` | idioma del sistema (salvo inglés); si no, `pt-BR` | Idioma de los textos que arma el servidor (actividades, avisos, logs): `pt-BR`, `en`, `es` o `fr`. La interfaz sigue al navegador o la elección en Configuración › Idioma. Consulta [Idiomas](#idiomas). |
 | `HABBLAUD_ACCOUNTS` | — | JSON para personalizar el nombre, la letra o el color, emparejado por el nombre de la carpeta de la cuenta. P. ej.: `[{"id":".claude-conta2","name":"Trabalho","short":"T","color":"#5cc97b"}]`. |
 
@@ -1197,7 +1198,8 @@ Más detalles del servidor en [`server/README.md`](server/README.md).
 | --- | --- | --- |
 | `<conta>/sessions/` | `/claude/<conta>/sessions` (solo lectura) | Sesiones abiertas y sus estados. |
 | `<conta>/projects/` | `/claude/<conta>/projects` (solo lectura) | Transcripts de las sesiones y de los subagentes. |
-| `<conta>/agents/` | `/claude/<conta>/agents` (solo lectura) | Definiciones de agentes (solo se lee la cabecera de cada `.md`). `HABBLAUD_AGENT_DEFS=0` la deja fuera. |
+| `<conta>/agents/` | `/claude/<conta>/agents` (solo lectura) | Definiciones de agentes (la lista lee solo la cabecera de cada `.md`; el prompt se lee cuando abres la configuración de un agente). `HABBLAUD_AGENT_DEFS=0` la deja fuera. |
+| La carpeta de `HABBLAUD_ADR_DIR` | `/adrs` (solo lectura) | Tus ADR, para la ventana **ADRs**. Solo con la variable definida. |
 | `~/.habblaud/usage/` | `/usage` (solo lectura) | Uso capturado por el mod (o por el tap de statusline). |
 | `<pasta do Codex>/sessions/`, `archived_sessions/`, `thread-writer-locks/` y `session_index.jsonl` | `/codex/<conta>/...` (solo lectura) | Conversaciones de Codex, bloqueos de las sesiones abiertas y nombres de las conversaciones. La carpeta de Codex sin `sessions/` se queda fuera. |
 | `~/.habblaud/codex-hook.key` | `/keys/codex-hook.key` (solo lectura) | Clave del hook de Codex (`docker:up` la crea si falta): en el contenedor, los eventos y solicitudes del hook llegan por la red de Docker y solo valen con la prueba de ella. En Linux con Docker Engine y tu uid distinto de 1000 (el del usuario del contenedor), la clave queda con modo 0640 y el contenedor recibe su grupo (`group_add`), para poder leerla, siempre que ese grupo sea solo tuyo (si no, `docker:up` avisa y la clave sigue en 0600). |

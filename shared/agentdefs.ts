@@ -33,7 +33,35 @@ export interface AgentDefsResponse {
   days: number;
 }
 
+export interface AgentDefinitionField {
+  key: string;
+  value: string | string[];
+}
+
+export interface AgentDefinitionDetail {
+  name: string;
+  scope: AgentScope;
+  account?: string;
+  project?: string;
+  file: string;
+  fields: AgentDefinitionField[];
+  prompt: string;
+  truncated: boolean;
+}
+
+export const AGENT_DEF_DETAIL_URL = '/api/agent-defs/detail';
+
+export function agentDefKey(def: Pick<AgentDefinition, 'name' | 'scope' | 'account' | 'project'>): string {
+  return `${def.scope}:${def.project ?? def.account ?? ''}:${def.name}`;
+}
+
+export function agentDefDetailUrl(def: Pick<AgentDefinition, 'name' | 'scope' | 'account' | 'project'>): string {
+  const q = new URLSearchParams({ scope: def.scope, owner: def.project ?? def.account ?? '', name: def.name });
+  return `${AGENT_DEF_DETAIL_URL}?${q.toString()}`;
+}
+
 export const FRONTMATTER_MAX_BYTES = 32 * 1024;
+export const AGENT_FILE_MAX_BYTES = 256 * 1024;
 const NAME_MAX = 120;
 const DESCRIPTION_MAX = 400;
 const LIST_MAX = 60;
@@ -159,4 +187,15 @@ export function parseAgentDefinition(text: string, fallbackName: string): Omit<A
   if (memory) def.memory = memory;
   if (skills) def.skills = skills;
   return def;
+}
+
+export function parseAgentFile(text: string): { fields: AgentDefinitionField[]; prompt: string } | null {
+  const fm = parseFrontmatter(text);
+  if (!fm) return null;
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const end = lines.findIndex((line, i) => i > 0 && line.trim() === '---');
+  return {
+    fields: [...fm].map(([key, value]) => ({ key, value })),
+    prompt: lines.slice(end + 1).join('\n').trim(),
+  };
 }

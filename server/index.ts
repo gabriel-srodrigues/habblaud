@@ -75,6 +75,7 @@ import { BuildingUplink } from './world/uplink';
 import { WorldViewer } from './world/viewer';
 import { createProjectSizes } from './projects/sizes';
 import { AgentDefsReader } from './sources/agentdefs';
+import { AdrReader } from './sources/adrs';
 import { createAgentDefsRoute } from './http/agentdefs';
 import { groupProjects } from '../shared/projects';
 
@@ -144,6 +145,7 @@ const office = new Office({
   sources: () => late.agents?.sources() ?? [],
   accountName: (id) => accounts.find(id)?.detected.name,
   terminal: config.terminal,
+  adrs: !!config.adrDir,
   permissions: () => late.permissions?.snapshot() ?? new Map(),
   messages: config.messages ? () => late.messages?.reachable() ?? new Set() : undefined,
   ptys: () => (late.ptys ? { status: late.ptys.status(), list: late.ptys.list() } : { status: { enabled: false, reason: late.ptyOff ?? tr('desligado') }, list: [] }),
@@ -518,6 +520,8 @@ const api = createApiHandler({
   codexHookKey,
   stats,
   agentDefs: agentDefs ? createAgentDefsRoute({ reader: agentDefs, usage: () => stats.typeUsage() }) : undefined,
+  adrs: config.adrDir ? new AdrReader(config.adrDir) : undefined,
+  agentDefDetail: agentDefs ? (scope, owner, name) => agentDefs.detail(scope, owner, name) : undefined,
   updates,
   remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
   push: push ? createPushRoutes(push) : undefined,

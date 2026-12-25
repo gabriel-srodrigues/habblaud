@@ -17,6 +17,7 @@ const CONTAINER_ROOT = '/claude';
 /** Somente estas subpastas de cada conta entram no container. */
 const MOUNTED_SUBDIRS = ['projects', 'sessions'] as const;
 const AGENT_DEFS_SUBDIR = 'agents';
+export const CONTAINER_ADR_DIR = '/adrs';
 /** Raiz das montagens do Codex dentro do container: /codex/<conta>/{sessions,archived_sessions,thread-writer-locks,session_index.jsonl}. */
 const CODEX_CONTAINER_ROOT = '/codex';
 /**
@@ -266,6 +267,7 @@ export function renderOverride(
   extraPorts: string[] = [],
   hookKey?: string,
   hookKeyGid?: number,
+  adrDir?: string,
 ): string {
   const env: Array<[string, string]> = [
     ['HABBLAUD_CLAUDE_DIRS', mounts.map((m) => m.mountDir).join(',')],
@@ -274,6 +276,7 @@ export function renderOverride(
   if (codex.length) env.push(['HABBLAUD_CODEX_DIRS', codex.map((m) => m.mountDir).join(',')]);
   if (hookKey) env.push(['HABBLAUD_CODEX_HOOK_KEY', CONTAINER_HOOK_KEY]);
   if (usageDir) env.push(['HABBLAUD_USAGE_DIR', CONTAINER_USAGE_DIR]);
+  if (adrDir) env.push(['HABBLAUD_ADR_DIR', CONTAINER_ADR_DIR]);
   if (timeZone) env.push(['TZ', timeZone]);
   const lines = [
     `# Gerado por scripts/docker-up.ts em ${generatedAt.toISOString()} — não edite: é recriado a cada \`npm run docker:up\`.`,
@@ -282,6 +285,7 @@ export function renderOverride(
     ...(codex.length
       ? ['# Codex: SOMENTE <pasta>/sessions, <pasta>/archived_sessions, <pasta>/thread-writer-locks e <pasta>/session_index.jsonl, somente leitura.']
       : []),
+    ...(adrDir ? ['# ADRs: SOMENTE a pasta de HABBLAUD_ADR_DIR, somente leitura.'] : []),
     ...(hookKey ? ['# Chave do hook do Codex: SOMENTE o arquivo ~/.habblaud/codex-hook.key, somente leitura.'] : []),
     ...(hookKey && hookKeyGid !== undefined ? ['# group_add: o grupo da chave (modo 0640), para o usuário do container ler a chave do host.'] : []),
     'services:',
@@ -295,6 +299,7 @@ export function renderOverride(
   const binds = [...mounts, ...codex].flatMap((m) => m.binds);
   if (hookKey) binds.push({ source: hookKey, target: CONTAINER_HOOK_KEY });
   if (usageDir) binds.push({ source: usageDir, target: CONTAINER_USAGE_DIR });
+  if (adrDir) binds.push({ source: adrDir, target: CONTAINER_ADR_DIR });
   // Acesso remoto: SÓ a pasta do certificado do servidor (a chave da CA fica no host).
   if (remoteTlsDir) binds.push({ source: remoteTlsDir, target: CONTAINER_REMOTE_TLS_DIR });
   if (binds.length) {

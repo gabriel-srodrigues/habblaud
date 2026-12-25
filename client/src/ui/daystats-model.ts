@@ -14,7 +14,7 @@ import {
   type TypeDayStats,
   type WaitDayStats,
 } from '../../../shared/daystats';
-import type { AgentDefinitionView, AgentDefsResponse } from '../../../shared/agentdefs';
+import { agentDefDetailUrl, agentDefKey, type AgentDefinitionDetail, type AgentDefinitionField, type AgentDefinitionView, type AgentDefsResponse } from '../../../shared/agentdefs';
 import { formatInt, formatTokens, formatUSD } from './format';
 import { intlLocale, tr } from '../../../shared/i18n';
 
@@ -324,6 +324,7 @@ export const AGENT_DEFS_URL = '/api/agent-defs';
 
 export interface AgentDefRow {
   key: string;
+  detailUrl: string;
   name: string;
   description: string;
   access: string;
@@ -352,7 +353,8 @@ export function agentDefHead(days: number): string[] {
 export function agentDefRows(defs: readonly AgentDefinitionView[], today: string, accountName: (id: string) => string = (id) => id): AgentDefRow[] {
   const accounts = new Set(defs.filter((d) => d.scope === 'user').map((d) => d.account));
   return defs.map((d) => ({
-    key: `${d.scope}:${d.project ?? d.account ?? ''}:${d.name}`,
+    key: agentDefKey(d),
+    detailUrl: agentDefDetailUrl(d),
     name: d.name,
     description: d.description ?? '',
     access: agentAccessLabel(d),
@@ -405,6 +407,38 @@ export function demoAgentDefs(types: readonly TypeDayStats[], day: string): Agen
     userScope: true,
     projectScope: true,
     days: 30,
+  };
+}
+
+export interface AgentDetailView {
+  file: string;
+  entries: Array<{ key: string; value: string }>;
+  prompt: string;
+  truncated: boolean;
+}
+
+export function agentDetailView(detail: AgentDefinitionDetail): AgentDetailView {
+  return {
+    file: detail.file,
+    entries: detail.fields.map((f) => ({ key: f.key, value: Array.isArray(f.value) ? f.value.join(', ') : f.value })),
+    prompt: detail.prompt,
+    truncated: detail.truncated,
+  };
+}
+
+export function demoAgentDetail(def: AgentDefinitionView): AgentDefinitionDetail {
+  const fields: AgentDefinitionField[] = [{ key: 'name', value: def.name }];
+  if (def.description) fields.push({ key: 'description', value: def.description });
+  if (def.tools) fields.push({ key: 'tools', value: def.tools });
+  if (def.model) fields.push({ key: 'model', value: def.model });
+  if (def.isolation) fields.push({ key: 'isolation', value: def.isolation });
+  return {
+    name: def.name,
+    scope: def.scope,
+    file: `agents/${def.name}.md`,
+    fields,
+    prompt: tr('Agente de demonstração: no escritório real, aqui aparece o prompt da definição.'),
+    truncated: false,
   };
 }
 

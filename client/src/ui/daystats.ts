@@ -18,7 +18,7 @@ import {
   type TimedStatus,
 } from '../../../shared/daystats';
 import { seedDemoHistory } from '../../../shared/demo/daystats';
-import type { AgentDefsResponse } from '../../../shared/agentdefs';
+import { agentDefKey, type AgentDefinitionDetail, type AgentDefsResponse } from '../../../shared/agentdefs';
 import type { OfficeStore } from '../net/store';
 import type { UiComponent, UiContext } from './context';
 import { h, iconButton, setAttr, setHidden, setStyleVar, setText } from './dom';
@@ -45,6 +45,9 @@ import {
   agentDefHead,
   agentDefRows,
   agentDefsSummary,
+  agentDetailView,
+  demoAgentDetail,
+  type AgentDefRow,
   demoAgentDefs,
   type HourColumn,
   type RoomRow,
@@ -130,6 +133,9 @@ export class DayPanel implements UiComponent {
   private days: StatsDaysResponse | null = null;
   private data: DayStatsResponse | null = null;
   private defs: AgentDefsResponse | null = null;
+  private defsDemo = false;
+  private openDefs = new Set<string>();
+  private defDetails = new Map<string, AgentDefinitionDetail | { error: string } | 'loading'>();
   private day: string | null = null;
   /** Fonte escolhida pelo usuário (sem escolha: o servidor decide; com o demo ligado, o demo). */
   private sourcePref: StatsSource | undefined;
@@ -271,7 +277,13 @@ export class DayPanel implements UiComponent {
       const [res, defs] = await Promise.all([this.source.day(day, this.tz, this.sourcePref), this.loadDefs()]);
       if (seq !== this.seq) return;
       this.data = res;
-      this.defs = res.source === 'demo' ? demoAgentDefs(res.stats.types, res.stats.day) : defs;
+      const demo = res.source === 'demo';
+      if (demo !== this.defsDemo) {
+        this.openDefs.clear();
+        this.defDetails.clear();
+      }
+      this.defsDemo = demo;
+      this.defs = demo ? demoAgentDefs(res.stats.types, res.stats.day) : defs;
       this.day = res.stats.day;
       this.error = null;
       this.renderAll();
@@ -673,30 +685,96 @@ export class DayPanel implements UiComponent {
           h(
             'tbody',
             {},
-            ...rows.map((r) =>
-              h(
-                'tr',
-                { class: r.neverRan ? 'is-idle' : undefined },
-                h(
-                  'th',
-                  { attrs: { scope: 'row' } },
-                  h('span', { class: 'ui-day__def-name', text: r.name }),
-                  r.description ? h('span', { class: 'ui-day__def-desc', text: r.description }) : null,
-                ),
-                h('td', {}, h('span', { class: `ui-day__def-access ${r.readOnly ? 'is-read' : 'is-write'}`, text: r.access })),
-                h('td', { text: r.model }),
-                h('td', { text: r.isolation }),
-                h('td', { text: r.where }),
-                h('td', { class: 'is-num', text: r.runs }),
-                h('td', { text: r.last }),
-              ),
-            ),
+            ...rows.flatMap((r) => this.agentDefRow(r, head.length)),
           ),
         ),
       ),
-      h('p', { class: 'ui-day__muted ui-day__def-note', text: tr('O Habblaud lê só o cabeçalho de cada definição (nunca o prompt) e conta as execuções que viu enquanto estava rodando.') }),
+      h('p', { class: 'ui-day__muted ui-day__def-note', text: tr('A lista usa só o cabeçalho de cada definição. O prompt é lido apenas quando você abre a configuração de um agente, e só neste computador. As execuções são as que o Habblaud viu enquanto estava rodando.') }),
     );
     return c.el;
+  }
+
+  private agentDefRow(r: AgentDefRow, columns: number): HTMLElement[] {
+    const open = this.openDefs.has(r.key);
+    const detailId = `ui-day-def-${[...r.key].map((ch) => ch.charCodeAt(0).toString(36)).join('')}`;
+    const row = h(
+      'tr',
+      { class: [r.neverRan ? 'is-idle' : '', open ? 'is-open' : ''].filter(Boolean).join(' ') || undefined },
+      h(
+        'th',
+        { attrs: { scope: 'row' } },
+        h(
+          'button',
+          {
+            class: 'ui-day__def-toggle',
+            type: 'button',
+            title: open ? tr('Fechar a configuração') : tr('Ver a configuração completa'),
+            attrs: { 'aria-expanded': String(open), 'aria-controls': open ? detailId : undefined, 'data-focus-key': `def:${r.key}` },
+            on: { click: () => this.toggleDef(r) },
+          },
+          h('span', { class: 'ui-day__def-caret', text: open ? '▾' : '▸', attrs: { 'aria-hidden': 'true' } }),
+          h('span', { class: 'ui-day__def-name', text: r.name }),
+        ),
+        r.description ? h('span', { class: 'ui-day__def-desc', text: r.description }) : null,
+      ),
+      h('td', {}, h('span', { class: `ui-day__def-access ${r.readOnly ? 'is-read' : 'is-write'}`, text: r.access })),
+      h('td', { text: r.model }),
+      h('td', { text: r.isolation }),
+      h('td', { text: r.where }),
+      h('td', { class: 'is-num', text: r.runs }),
+      h('td', { text: r.last }),
+    );
+    if (!open) return [row];
+    return [row, h('tr', { class: 'ui-day__def-detail-row' }, h('td', { attrs: { colspan: columns, id: detailId } }, this.agentDefDetail(r)))];
+  }
+
+  private agentDefDetail(r: AgentDefRow): HTMLElement {
+    const state = this.defDetails.get(r.key);
+    if (!state || state === 'loading') return h('p', { class: 'ui-day__muted', text: tr('Carregando a configuração…') });
+    if ('error' in state) {
+      return h('p', { class: 'ui-day__def-error', role: 'alert', text: tr('Não foi possível carregar a configuração deste agente: {0}', [state.error]) });
+    }
+    const view = agentDetailView(state);
+    const list = h('dl', { class: 'ui-day__def-fields' });
+    list.append(h('dt', { text: tr('Arquivo') }), h('dd', { class: 'ui-day__def-file', text: view.file }));
+    for (const e of view.entries) list.append(h('dt', { class: 'ui-day__def-key', text: e.key }), h('dd', { text: e.value || '—' }));
+    return h(
+      'div',
+      { class: 'ui-day__def-detail' },
+      list,
+      h('h4', { class: 'ui-day__def-prompt-title', text: tr('Prompt') }),
+      view.prompt
+        ? h('pre', { class: 'ui-day__def-prompt', tabIndex: 0, text: view.prompt, attrs: { 'aria-label': tr('Prompt de {0}', [r.name]) } })
+        : h('p', { class: 'ui-day__muted', text: tr('Esta definição não tem prompt.') }),
+      view.truncated ? h('p', { class: 'ui-day__muted', text: tr('O arquivo é grande demais: o prompt aparece cortado.') }) : null,
+    );
+  }
+
+  private toggleDef(r: AgentDefRow): void {
+    if (this.openDefs.has(r.key)) {
+      this.openDefs.delete(r.key);
+      this.renderAll();
+      return;
+    }
+    this.openDefs.add(r.key);
+    const known = this.defDetails.get(r.key);
+    if (!known || (known !== 'loading' && 'error' in known)) void this.loadDefDetail(r);
+    this.renderAll();
+  }
+
+  private async loadDefDetail(r: AgentDefRow): Promise<void> {
+    const def = this.defs?.defs.find((d) => agentDefKey(d) === r.key);
+    if (this.defsDemo) {
+      if (def) this.defDetails.set(r.key, demoAgentDetail(def));
+      return;
+    }
+    this.defDetails.set(r.key, 'loading');
+    try {
+      this.defDetails.set(r.key, await getJson<AgentDefinitionDetail>(r.detailUrl));
+    } catch (err) {
+      this.defDetails.set(r.key, { error: err instanceof Error ? err.message : String(err) });
+    }
+    if (this.openDefs.has(r.key)) this.renderAll();
   }
 
   // ---------------------------------------------------------------- por conta

@@ -1,6 +1,15 @@
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { FRONTMATTER_MAX_BYTES, parseAgentDefinition, type AgentDefinition, type AgentScope } from '../../shared/agentdefs';
+import {
+  AGENT_FILE_MAX_BYTES,
+  agentDefKey,
+  FRONTMATTER_MAX_BYTES,
+  parseAgentDefinition,
+  parseAgentFile,
+  type AgentDefinition,
+  type AgentDefinitionDetail,
+  type AgentScope,
+} from '../../shared/agentdefs';
 
 export interface AgentDefsAccount {
   id: string;
@@ -53,10 +62,10 @@ function markdownFiles(dir: string, depth = 0, out: string[] = []): string[] {
   return out;
 }
 
-function readHead(path: string): string {
+function readStart(path: string, max: number): string {
   const fd = openSync(path, 'r');
   try {
-    const buf = Buffer.alloc(FRONTMATTER_MAX_BYTES);
+    const buf = Buffer.alloc(max);
     const read = readSync(fd, buf, 0, buf.length, 0);
     return buf.subarray(0, read).toString('utf8');
   } finally {
@@ -64,9 +73,15 @@ function readHead(path: string): string {
   }
 }
 
+interface LocatedDef {
+  path: string;
+  def: Omit<AgentDefinition, 'scope'>;
+}
+
 export class AgentDefsReader {
   private readonly files = new Map<string, CachedFile>();
   private listing: { at: number; value: AgentDefsListing } | null = null;
+  private paths = new Map<string, string>();
   private readonly now: () => number;
 
   constructor(private readonly opts: AgentDefsOptions) {
@@ -78,30 +93,54 @@ export class AgentDefsReader {
     if (this.listing && now - this.listing.at < AGENT_DEFS_CACHE_MS) return this.listing.value;
     const seen = new Set<string>();
     const defs: AgentDefinition[] = [];
+    const paths = new Map<string, string>();
+    const add = (def: AgentDefinition, path: string) => {
+      defs.push(def);
+      const key = agentDefKey(def);
+      if (!paths.has(key)) paths.set(key, path);
+    };
     let userScope = false;
     for (const account of this.opts.accounts()) {
       const dir = join(account.dir, 'agents');
       if (!isDir(dir)) continue;
       userScope = true;
-      for (const def of this.readDir(dir, seen)) defs.push({ ...def, scope: 'user', account: account.id });
+      for (const { def, path } of this.readDir(dir, seen)) add({ ...def, scope: 'user', account: account.id }, path);
     }
     const projects = this.opts.projects?.();
     for (const root of projects ?? []) {
-      for (const def of this.readDir(join(root, '.claude', 'agents'), seen)) defs.push({ ...def, scope: 'project', project: root });
+      for (const { def, path } of this.readDir(join(root, '.claude', 'agents'), seen)) add({ ...def, scope: 'project', project: root }, path);
     }
     for (const path of this.files.keys()) if (!seen.has(path)) this.files.delete(path);
     defs.sort((a, b) => scopeOrder(a.scope) - scopeOrder(b.scope) || a.name.localeCompare(b.name) || (a.project ?? a.account ?? '').localeCompare(b.project ?? b.account ?? ''));
     const value: AgentDefsListing = { defs, userScope, projectScope: projects !== undefined };
     this.listing = { at: now, value };
+    this.paths = paths;
     return value;
   }
 
-  private readDir(dir: string, seen: Set<string>): Array<Omit<AgentDefinition, 'scope'>> {
-    const out: Array<Omit<AgentDefinition, 'scope'>> = [];
+  detail(scope: AgentScope, owner: string, name: string): AgentDefinitionDetail | null {
+    const def = this.list().defs.find((d) => d.scope === scope && (d.project ?? d.account ?? '') === owner && d.name === name);
+    const path = def && this.paths.get(agentDefKey(def));
+    if (!def || !path) return null;
+    try {
+      const truncated = statSync(path).size > AGENT_FILE_MAX_BYTES;
+      const parsed = parseAgentFile(readStart(path, AGENT_FILE_MAX_BYTES));
+      if (!parsed) return null;
+      const detail: AgentDefinitionDetail = { name: def.name, scope: def.scope, file: path, fields: parsed.fields, prompt: parsed.prompt, truncated };
+      if (def.account) detail.account = def.account;
+      if (def.project) detail.project = def.project;
+      return detail;
+    } catch {
+      return null;
+    }
+  }
+
+  private readDir(dir: string, seen: Set<string>): LocatedDef[] {
+    const out: LocatedDef[] = [];
     for (const path of markdownFiles(dir)) {
       const def = this.readFile(path);
       seen.add(path);
-      if (def) out.push(def);
+      if (def) out.push({ path, def });
     }
     return out;
   }
@@ -112,7 +151,7 @@ export class AgentDefsReader {
       if (!st.isFile()) return null;
       const hit = this.files.get(path);
       if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.def;
-      const def = parseAgentDefinition(readHead(path), basename(path).replace(/\.md$/i, ''));
+      const def = parseAgentDefinition(readStart(path, FRONTMATTER_MAX_BYTES), basename(path).replace(/\.md$/i, ''));
       this.files.set(path, { mtimeMs: st.mtimeMs, size: st.size, def });
       return def;
     } catch {

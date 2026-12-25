@@ -161,6 +161,30 @@ describe('API HTTP', () => {
     }
   });
 
+  it('GET /api/agent-defs/detail: 404 sem o leitor; pede scope e name; devolve o detalhe ou 404; só leitura', async () => {
+    expect((await fetch(`${env.base}/api/agent-defs/detail?scope=user&name=x`)).status).toBe(404);
+    const detail = { name: 'api-reviewer', scope: 'user' as const, account: '.claude', file: '/x/agents/api-reviewer.md', fields: [{ key: 'name', value: 'api-reviewer' }], prompt: 'Você é um revisor.', truncated: false };
+    const asked: string[][] = [];
+    const other = await start({
+      agentDefDetail: (scope, owner, name) => {
+        asked.push([scope, owner, name]);
+        return name === detail.name ? detail : null;
+      },
+    });
+    try {
+      const url = `${other.base}/api/agent-defs/detail`;
+      expect(await (await fetch(`${url}?scope=user&owner=.claude&name=api-reviewer`)).json()).toEqual(detail);
+      expect((await fetch(`${url}?scope=user&owner=.claude&name=outro`)).status).toBe(404);
+      expect((await fetch(`${url}?scope=tudo&name=api-reviewer`)).status).toBe(400);
+      expect((await fetch(`${url}?scope=user`)).status).toBe(400);
+      expect((await fetch(`${url}?scope=user&name=x`, { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(405);
+      expect(asked).toEqual([['user', '.claude', 'api-reviewer'], ['user', '.claude', 'outro']]);
+    } finally {
+      await other.close();
+      other.cleanup();
+    }
+  });
+
   it('com verificador: GET devolve o status e o POST pede uma verificação manual', async () => {
     const status: UpdateStatus = { state: 'ok', repo: 'dono/nome', checkedAt: 1, latest: '10.0.0', url: 'https://github.com/dono/nome/releases/tag/v10.0.0', available: true };
     const calls: { manual?: boolean }[] = [];

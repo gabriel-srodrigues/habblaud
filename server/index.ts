@@ -518,6 +518,7 @@ const api = createApiHandler({
   codexHookKey,
   stats,
   agentDefs: agentDefs ? createAgentDefsRoute({ reader: agentDefs, usage: () => stats.typeUsage() }) : undefined,
+  agentDefDetail: agentDefs ? (scope, owner, name) => agentDefs.detail(scope, owner, name) : undefined,
   updates,
   remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
   push: push ? createPushRoutes(push) : undefined,

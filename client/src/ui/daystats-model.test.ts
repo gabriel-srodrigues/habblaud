@@ -25,6 +25,8 @@ import {
   agentDefHead,
   agentDefRows,
   agentDefsSummary,
+  agentDetailView,
+  demoAgentDetail,
   demoAgentDefs,
 } from './daystats-model';
 
@@ -274,6 +276,31 @@ describe('agentes cadastrados', () => {
     expect(agentDefsSummary({ defs: [defs[1]], days: 30 })).toBe('1 agente · 0 só leitura · 1 editam arquivos');
     expect(agentAccessLabel({ access: 'read', runsCommands: false })).toBe('Só leitura');
     expect(agentDefHead(30)[5]).toBe('Execuções (30 dias)');
+  });
+
+  it('detalhe: cada campo do cabeçalho vira uma linha, as listas separadas por vírgula, e a linha aponta o endereço do detalhe', () => {
+    const view = agentDetailView({
+      name: 'api-reviewer',
+      scope: 'user',
+      account: '.claude',
+      file: '/home/x/.claude/agents/api-reviewer.md',
+      fields: [
+        { key: 'name', value: 'api-reviewer' },
+        { key: 'tools', value: ['Read', 'Grep'] },
+        { key: 'effort', value: 'high' },
+      ],
+      prompt: 'Você é um revisor.',
+      truncated: false,
+    });
+    expect(view.entries).toEqual([
+      { key: 'name', value: 'api-reviewer' },
+      { key: 'tools', value: 'Read, Grep' },
+      { key: 'effort', value: 'high' },
+    ]);
+    expect(view).toMatchObject({ file: '/home/x/.claude/agents/api-reviewer.md', prompt: 'Você é um revisor.', truncated: false });
+    const [row] = agentDefRows([def()], '2026-12-24');
+    expect(row.detailUrl).toBe('/api/agent-defs/detail?scope=user&owner=.claude&name=api-reviewer');
+    expect(demoAgentDetail(def({ tools: ['Read'], model: 'haiku' })).fields.map((f) => f.key)).toEqual(['name', 'tools', 'model']);
   });
 
   it('demo: agentes fictícios, com as execuções do dia mostrado', () => {

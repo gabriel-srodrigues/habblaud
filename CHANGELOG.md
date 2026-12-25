@@ -34,10 +34,15 @@ do meio (0.**3**.0).
 - **Agentes cadastrados no Meu dia.** Um cartão novo lista os agentes que você definiu em `agents/` da conta e em
   `.claude/agents/` dos projetos abertos: o que cada um pode fazer (só leitura ou edita arquivos, roda comandos), o
   modelo, se trabalha num worktree próprio, quantas vezes rodou nos últimos 30 dias e quando foi a última, com os que
-  nunca rodaram à vista. O Habblaud lê só o cabeçalho de cada definição, nunca o prompt, e nada disso vai ao Habblaud
+  nunca rodaram à vista. A lista usa só o cabeçalho de cada definição, e nada disso vai ao Habblaud
   World. No Docker, o `npm run docker:up` passa a montar `agents/` da conta, somente leitura (os agentes dos projetos
   ficam de fora, porque o container não alcança as pastas); `HABBLAUD_AGENT_DEFS=0` desliga a leitura e a montagem.
   A rota é `GET /api/agent-defs`.
+- **A configuração completa do agente no Meu dia.** No cartão **Agentes cadastrados**, clicar no nome do agente abre,
+  logo abaixo da linha, tudo o que está na definição dele: o arquivo, cada campo do cabeçalho (nome, descrição,
+  ferramentas, modelo, effort e os demais) e o prompt, somente leitura. A lista continua usando só o cabeçalho: o
+  prompt é lido apenas quando você abre a configuração, nunca pelo acesso remoto, e não vai ao Habblaud World. A rota
+  é `GET /api/agent-defs/detail`.
 - **Caixa de pedidos para responder.** Quando há pedido de permissão ou pergunta aberta, a barra superior ganha um
   botão com a contagem (vermelha se algum é de risco alto). Ele abre a lista de todos os pedidos de todas as salas, do
   mais antigo ao mais recente: quem pediu, o tipo do agente, quem chamou o subagente e a tarefa dele, a sala, há quanto

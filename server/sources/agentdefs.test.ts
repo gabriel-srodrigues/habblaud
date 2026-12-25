@@ -45,6 +45,29 @@ describe('AgentDefsReader', () => {
     expect(JSON.stringify(listing)).not.toContain('Prompt privado');
   });
 
+  it('detalhe: a configuração completa e o prompt só de um agente da lista, pelo escopo, dono e nome', () => {
+    write(join(account, 'agents'), 'backend-developer.md', agentFile('backend-developer', 'tools: Read, Edit, Bash\neffort: high'));
+    write(join(project, '.claude', 'agents'), 'da-loja.md', agentFile('da-loja'));
+    const r = reader();
+    expect(r.detail('user', '.claude', 'backend-developer')).toEqual({
+      name: 'backend-developer',
+      scope: 'user',
+      account: '.claude',
+      file: join(account, 'agents', 'backend-developer.md'),
+      fields: [
+        { key: 'name', value: 'backend-developer' },
+        { key: 'description', value: 'Faz backend-developer.' },
+        { key: 'tools', value: 'Read, Edit, Bash' },
+        { key: 'effort', value: 'high' },
+      ],
+      prompt: 'Prompt privado de backend-developer.',
+      truncated: false,
+    });
+    expect(r.detail('project', project, 'da-loja')).toMatchObject({ project, prompt: 'Prompt privado de da-loja.' });
+    expect(r.detail('user', '.claude', 'da-loja')).toBeNull();
+    expect(r.detail('user', '.claude', '../../segredo')).toBeNull();
+  });
+
   it('sem a pasta agents/ da conta (Docker sem a montagem) e sem projetos: nada, e diz que não alcança', () => {
     expect(reader(false).list()).toEqual({ defs: [], userScope: false, projectScope: false });
   });

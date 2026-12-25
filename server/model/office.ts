@@ -20,6 +20,7 @@ import type {
   PtyInfo,
   PtyStatus,
   RoomInfo,
+  SessionOrigin,
   ShellJob,
   SourceInfo,
   TaskItem,
@@ -42,6 +43,7 @@ export const OFFLINE_GRACE_MS = 20_000;
 export const DONE_GRACE_MS = 25_000;
 export const SLOT_COOLDOWN_MS = 30_000;
 export const NOTICE_DEDUPE_MS = 10_000;
+export const BOARD_READ_DEDUPE_MS = 600_000;
 /** Aviso "está esperando o shell": no máximo um a cada 10 min por agente. */
 export const SHELL_NOTICE_DEDUPE_MS = 600_000;
 /** Evento do GitHub mais velho que isto (linha antiga relida) não anima a sala nem gera aviso. */
@@ -92,6 +94,8 @@ export interface OfficeDeps {
 /** O que o transcript sabe sobre o agente (aplicado de uma vez). */
 export interface TranscriptSummary {
   title?: string;
+  scheduledTask?: string;
+  worktree?: string;
   subagentRole?: string;
   codexProfileName?: string;
   tasks: TaskItem[];
@@ -116,6 +120,8 @@ export interface MainInput {
   sessionId: string;
   cwd: string;
   role: string;
+  agentType?: string;
+  origin?: SessionOrigin;
   startedAt: number;
   status: AgentStatus;
   waitingFor?: string;
@@ -130,6 +136,7 @@ export interface SubInput {
   role: string;
   /** Tipo do subagente ("code-reviewer"), quando a chamada indicou um: vira o nome do personagem. */
   subagentType?: string;
+  customAgent?: boolean;
   title?: string;
   background: boolean;
   startedAt: number;
@@ -371,6 +378,8 @@ export class Office {
       seed: chosen?.seed ?? saved?.seed ?? hash32(p.id),
     };
     if (p.provider && p.provider !== 'claude') info.provider = p.provider;
+    if (p.agentType) info.agentType = p.agentType;
+    if (p.origin) info.origin = p.origin;
     if (chosen) {
       info.custom = true;
       if (chosen.parts) info.parts = { ...chosen.parts };
@@ -608,7 +617,7 @@ export class Office {
     if (!live) return;
     // o mesmo CI visto de novo (gh run view depois do watch) não repete o aviso por 2 min
     const ci = ev.kind === 'ci_failed' || ev.kind === 'ci_passed';
-    this.notice('github', id, d.level, d.notice, info.roomId, { dedupeKey: `${info.roomId}|gh|${githubEventKey(ev)}`, dedupeMs: ci ? 120_000 : NOTICE_DEDUPE_MS });
+    this.notice('github', id, d.level, d.notice, info.roomId, { dedupeKey: `${info.roomId}|gh|${githubEventKey(ev)}`, dedupeMs: ci ? 120_000 : ev.kind === 'board_read' ? BOARD_READ_DEDUPE_MS : NOTICE_DEDUPE_MS });
     if (this.effects.apply(info.roomId, ev, now, id)) this.markDirty();
   }
 
@@ -693,6 +702,8 @@ export class Office {
     };
     const provider = p.provider ?? parent.info.provider;
     if (provider && provider !== 'claude') info.provider = provider;
+    if (p.subagentType) info.agentType = p.subagentType;
+    if (p.subagentType && p.customAgent) info.customAgent = true;
     if (p.title) info.title = p.title;
     if (p.background) info.background = true;
     this.agents.set(p.id, { info, history: [], turnStart: now });
@@ -755,6 +766,7 @@ export class Office {
     };
     if (info.kind === 'main') {
       set('title', t.title);
+      if (t.scheduledTask) set('origin', 'scheduled');
       if (changed && this.deps.roomTitles) this.recomputeRoomNames();
     } else if (t.subagentRole !== undefined) {
       set('role', t.subagentRole);
@@ -766,6 +778,7 @@ export class Office {
     set('context', t.context ? { ...t.context } : undefined);
     set('model', t.model);
     set('gitBranch', t.gitBranch);
+    set('worktree', t.worktree);
     set('permissionMode', t.permissionMode);
     if (info.kind === 'sub' && t.firstAt !== undefined && t.firstAt < info.startedAt) {
       info.startedAt = t.firstAt;

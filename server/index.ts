@@ -74,6 +74,8 @@ import { BuildingTokens } from './world/tokens';
 import { BuildingUplink } from './world/uplink';
 import { WorldViewer } from './world/viewer';
 import { createProjectSizes } from './projects/sizes';
+import { AgentDefsReader } from './sources/agentdefs';
+import { createAgentDefsRoute } from './http/agentdefs';
 import { groupProjects } from '../shared/projects';
 
 const config = loadConfig();
@@ -198,6 +200,15 @@ late.agents = agents;
 const hub = new Hub(office, {
   canAnswer: (req) => (isRemoteRequest(req) ? !!config.remote?.allow.has('permissions') : isLoopbackHost(req.headers.host)),
 });
+const agentDefs = config.agentDefs
+  ? new AgentDefsReader({
+      accounts: () => accounts.entriesOf('claude').map((a) => ({ id: a.id, dir: a.dir })),
+      projects: config.inDocker
+        ? undefined
+        : () => groupProjects({ rooms: hub.current().rooms.filter((r) => !isDemoId(r.id)), agents: [] }).map((g) => g.root),
+    })
+  : undefined;
+
 // "Meu dia": amostra o escritório a cada segundo e persiste em <dataDir>/stats/ (ver history/daystats.ts).
 const stats = new DayStatsService({ dir: join(config.dataDir, 'stats'), snapshot: () => hub.current() });
 stats.load();
@@ -506,6 +517,7 @@ const api = createApiHandler({
   externalLive: external,
   codexHookKey,
   stats,
+  agentDefs: agentDefs ? createAgentDefsRoute({ reader: agentDefs, usage: () => stats.typeUsage() }) : undefined,
   updates,
   remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
   push: push ? createPushRoutes(push) : undefined,

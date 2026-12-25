@@ -32,6 +32,7 @@ import {
   mergeHistory,
   agentNameTip,
   roleLabel,
+  originLabel,
   shellBoxText,
   shellDoneKind,
   shellKindLabel,
@@ -415,7 +416,9 @@ class AgentView {
       ['subs', tr('Subagentes disparados')],
       ['compactions', tr('Compactações')],
       ['model', tr('Modelo')],
+      ['type', tr('Tipo de agente')],
       ['branch', 'Branch'],
+      ['worktree', 'Worktree'],
       ['perm', tr('Permissões')],
       ['session', tr('Sessão'), h('span', { class: 'ui-copy-row' }, this.sessionValue, this.favStar, copyButton(() => this.last?.sessionId ?? '', tr('Copiar id da sessão')))],
       ['start', tr('Início')],
@@ -791,7 +794,9 @@ class AgentView {
     st.set('subs', a.kind === 'main' ? formatInt(s.subagents) : null);
     st.set('compactions', compactionsValue(s.compactions));
     st.set('model', prettyModel(a.model));
+    st.set('type', a.agentType ? (a.customAgent ? tr('{0} (cadastrado)', [a.agentType]) : a.agentType) : null);
     st.set('branch', a.gitBranch ?? null);
+    st.set('worktree', a.worktree ?? null);
     // Codex: a política de aprovação (quando o servidor a manda) no lugar do modo de permissão do Claude Code.
     st.label('perm', codex ? tr('Aprovações') : tr('Permissões'));
     st.set('perm', a.kind !== 'main' ? null : codex ? (a.permissionMode ? codexApprovalLabel(a.permissionMode) : null) : permissionLabel(a.permissionMode));
@@ -801,11 +806,11 @@ class AgentView {
     setTitle(this.sessionValue, a.sessionId);
     st.set('start', formatDateTime(a.startedAt));
     st.set('duration', formatDuration(now - a.startedAt));
-    st.set('bg', a.background ? tr('Em segundo plano') : null);
+    st.set('bg', a.background ? tr('Em segundo plano') : originLabel(a.origin));
   }
 }
 
-type StatKey = 'tools' | 'tokensIn' | 'tokensOut' | 'context' | 'cost' | 'lines' | 'subs' | 'compactions' | 'model' | 'branch' | 'perm' | 'session' | 'start' | 'duration' | 'bg';
+type StatKey = 'tools' | 'tokensIn' | 'tokensOut' | 'context' | 'cost' | 'lines' | 'subs' | 'compactions' | 'model' | 'type' | 'branch' | 'worktree' | 'perm' | 'session' | 'start' | 'duration' | 'bg';
 
 /** Lista chave/valor de linhas fixas: cada linha é criada uma vez e só tem o texto/visibilidade atualizados. */
 class KvList<K extends string> {

@@ -21,6 +21,7 @@ import { FeedPanel } from './feed';
 import { HelpDialog } from './help';
 import { HistoryPopover } from './history';
 import { Deliveries } from './deliveries';
+import { PermissionInbox } from './permission-inbox';
 import { HoverTip } from './hovertip';
 import { hasRunningShells } from './model';
 import { hasCodexPermission } from './provider';
@@ -82,6 +83,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
 
   /** Agentes dispensados agora (já com os subagentes deles); refeito a cada quadro em syncDismissed. */
   let dismissed: ReadonlySet<string> = new Set();
+  let typeFilter: ReadonlySet<string> = new Set();
 
   const live = h('div', { class: 'ui-sr', role: 'status', attrs: { 'aria-live': 'polite' } });
 
@@ -125,6 +127,20 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
     },
     restoreDismissed() {
       ctx.updatePrefs({ dismissedAgents: [] });
+    },
+    get typeFilter() {
+      return typeFilter;
+    },
+    toggleTypeFilter(type) {
+      const next = new Set(typeFilter);
+      if (!next.delete(type)) next.add(type);
+      typeFilter = next;
+      invalidate();
+    },
+    clearTypeFilter() {
+      if (!typeFilter.size) return;
+      typeFilter = new Set();
+      invalidate();
     },
     now: () => timelapse?.replayTime ?? Date.now() + skew,
     account: (id) => store.snapshot?.accounts.find((a) => a.id === id),
@@ -243,6 +259,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   // Entregas: o que os agentes terminaram (primeiro botão do grupo: é o que mais se usa pelo celular).
   const deliveries = new Deliveries(ctx, terminal);
   topbar.panelGroup.prepend(deliveries.button);
+  const inbox = new PermissionInbox(ctx);
+  topbar.panelGroup.prepend(inbox.button);
   // Links com ?agent= / ?delivery= (abrem o agente ou a entrega ao carregar).
   const openLink = (url: URL) => {
     const agent = url.searchParams.get('agent');
@@ -327,7 +345,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   const scrim = h('div', { class: 'ui-scrim', attrs: { 'aria-hidden': 'true' }, on: { click: () => ctx.togglePanel('sidebar', false) } });
 
   root.classList.add('ui-root');
-  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, terminal.el, pty.el, toasts.el, banner.el, update.el, empty.el, popups.el, tip.el, settings.el, worldDialog.el, history.el, deliveries.el, projectCity.el, help.el, renamer.el, live, splash.el);
+  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, terminal.el, pty.el, toasts.el, banner.el, update.el, empty.el, popups.el, tip.el, settings.el, worldDialog.el, history.el, deliveries.el, inbox.el, projectCity.el, help.el, renamer.el, live, splash.el);
   area = new FreeArea(world, { root, topbar: topbar.el, sidebar: sidebar.el, drawer: drawer.el, feed: feed.el }, () => ({
     sidebar: panels.sidebar,
     feed: panels.feed,
@@ -336,7 +354,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   }));
   drawer.onLayoutChange = () => applyLayout();
 
-  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
+  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, deliveries, inbox, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
   if (scene) components.push(scene);
   root.append(worldSocial.el);
   components.push(worldSocial);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { districtOf, groupProjects, projectRoot } from './projects';
+import { districtOf, groupProjects, projectRoot, worktreeName } from './projects';
 import type { AgentInfo, RoomInfo } from './types';
 
 const room = (id: string, path: string, slot: number) => ({ id, path, slot }) as RoomInfo;
@@ -10,6 +10,16 @@ describe('projectRoot', () => {
     expect(projectRoot('D:\\JM\\.claude\\worktrees\\pix-032500')).toBe('D:\\JM');
     expect(projectRoot('/home/eu/app/.claude/worktrees/x')).toBe('/home/eu/app');
     expect(projectRoot('/home/eu/app')).toBe('/home/eu/app');
+  });
+});
+
+describe('worktreeName', () => {
+  it('o nome da pasta do worktree, também de dentro dela; fora de worktree, nada', () => {
+    expect(worktreeName('/home/eu/app/.claude/worktrees/pix-0325')).toBe('pix-0325');
+    expect(worktreeName('D:\\JM\\.claude\\worktrees\\agent-a1\\src')).toBe('agent-a1');
+    expect(worktreeName('/home/eu/app/.codex/worktrees/x/server')).toBe('x');
+    expect(worktreeName('/home/eu/app')).toBeUndefined();
+    expect(worktreeName(undefined)).toBeUndefined();
   });
 });
 

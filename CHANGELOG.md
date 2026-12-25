@@ -10,6 +10,50 @@ do meio (0.**3**.0).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **O tipo do agente aparece e serve para achar.** O subagente guarda o tipo com que foi chamado (`backend-developer`,
+  `Explore`), mesmo quando o nome é comprido demais para virar o nome do personagem, e os agentes que você cadastrou em
+  `agents/` ganham um selo de outra cor. A sessão aberta com `claude --agent <nome>` mostra o nome do agente no selo da
+  barra lateral, no lugar de "Principal". A gaveta ganhou a linha **Tipo de agente**, e a busca da barra lateral
+  encontra pelo tipo.
+- **De onde veio a sessão.** Sessões em segundo plano (`claude --bg`) levam 🌙 e as de tarefas agendadas levam 🕒 na
+  barra lateral; a gaveta diz também quando a sessão é do app do Claude. O título de uma tarefa agendada passa a ser
+  "Tarefa agendada: <nome>".
+- **Worktree à vista.** O agente que trabalha num worktree (`isolation: worktree` ou `claude --worktree`) leva 🌿 na
+  barra lateral, com o nome do worktree e o branch, e a gaveta mostra a linha **Worktree**. O subagente continua na
+  sala do projeto de quem o chamou.
+- **Meu dia por tipo de agente.** Um cartão novo lista cada tipo (subagentes e sessões abertas com `--agent`) com
+  quantas execuções teve no dia, o tempo trabalhando, a média por execução, os tokens, as esperas e quanto tempo ficou
+  esperando você aprovar uma permissão. O destaque do dia também diz o tempo total esperando permissões, e cada linha
+  de **Maiores esperas** mostra o tipo do agente. Os dias já gravados continuam abrindo; só não têm a quebra por tipo.
+- **Filtro por tipo de agente.** Com agentes de tipo no escritório, a barra lateral mostra um botão por tipo (os
+  cadastrados primeiro, com a contagem). Clicar deixa na lista e no feed só os agentes daquele tipo, junto do
+  principal que os chamou; **Limpar filtros** desfaz.
+- **A linha do tempo guarda o tipo, a origem e o worktree** de cada agente, para o replay mostrar os mesmos selos.
+- **Agentes cadastrados no Meu dia.** Um cartão novo lista os agentes que você definiu em `agents/` da conta e em
+  `.claude/agents/` dos projetos abertos: o que cada um pode fazer (só leitura ou edita arquivos, roda comandos), o
+  modelo, se trabalha num worktree próprio, quantas vezes rodou nos últimos 30 dias e quando foi a última, com os que
+  nunca rodaram à vista. O Habblaud lê só o cabeçalho de cada definição, nunca o prompt, e nada disso vai ao Habblaud
+  World. No Docker, o `npm run docker:up` passa a montar `agents/` da conta, somente leitura (os agentes dos projetos
+  ficam de fora, porque o container não alcança as pastas); `HABBLAUD_AGENT_DEFS=0` desliga a leitura e a montagem.
+  A rota é `GET /api/agent-defs`.
+- **Caixa de pedidos para responder.** Quando há pedido de permissão ou pergunta aberta, a barra superior ganha um
+  botão com a contagem (vermelha se algum é de risco alto). Ele abre a lista de todos os pedidos de todas as salas, do
+  mais antigo ao mais recente: quem pediu, o tipo do agente, quem chamou o subagente e a tarefa dele, a sala, há quanto
+  tempo espera, a explicação com o risco e quantos pedidos do mesmo agente estão na fila. Clicar leva ao cartão para
+  responder. O contador "esperando" e a tecla **P** continuam como eram.
+- **GitHub Projects no escritório.** Quando um agente consulta um board (`gh project view`, `gh project item-list`)
+  ou mexe num item dele (`item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`), a sala do projeto
+  recebe o aviso e o feed registra, com o número do board, a organização e o total de itens quando a saída traz. Como
+  o resto do GitHub no escritório, vem dos transcripts: sem token e sem acessar a internet. A leitura do mesmo board
+  não repete o aviso por 10 minutos.
+
+### Corrigido
+
+- **Título sem etiqueta de máquina.** Uma mensagem encaminhada por outra sessão (`<relay …>`, `<wake …>`) virava o
+  título da sessão, cru. Agora o título fica como estava e a atividade mostra o texto de dentro.
+
 ## [1.1.0] - 2026-12-24
 
 ### Adicionado

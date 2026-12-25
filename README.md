@@ -830,6 +830,7 @@ calls in the transcripts (`gh pr create`, `gh pr merge`, `git push`, `gh run wat
 | 🎉 **PR opened or merged, release published** | Confetti falls in the room, everyone celebrates by hopping and a banner says why ("PR #12 merged!") for ~12 s. |
 | 🚨 **Red CI** | A rotating beacon flashing in the corners of the room, a reddish floor and a "!" bubble over whoever saw the failure, until a green CI in the room (which turns into a party) or for 10 min. |
 | 🚀 **Push** | Just the notice and the feed. |
+| 📋 **GitHub Projects board** | Only the notice and the feed: "Leo checked the tecnopampa board #3" (`gh project view` and `item-list`, with the item total when the output has it) or added, updated, archived or removed an item (`gh project item-add`, `item-create`, `item-edit`, `item-archive`, `item-delete`). Reading the same board does not repeat the notice for 10 min. |
 
 <table>
   <tr>
@@ -965,6 +966,7 @@ Everything works without configuring anything. If you need to adjust something, 
 | `HABBLAUD_EXTERNAL_TTL` | `30` | Minutes without events before an external agent leaves on its own (1 to 1440).|
 | `HABBLAUD_CODEX_APPSERVER` | on (Node mode only, with the terminal) | `0` turns off the parallel channel: approving from the office the requests of `codex` in the terminal connected to the daemon (see [Codex](#codex)). |
 | `HABBLAUD_UPDATE_CHECK` | on | `0` turns off the new-version check (a request to the repository's releases on GitHub every 6 h). |
+| `HABBLAUD_AGENT_DEFS` | on | `0` turns off reading the agent definitions (`<account>/agents/*.md` and, outside Docker, `.claude/agents/` of the open projects; only the header, never the prompt) for the **Registered agents** card in My day. In Docker, `docker:up` then stops mounting `agents/`. |
 | `HABBLAUD_LANG` | system language (except English), otherwise `pt-BR` | Language of the texts the server builds (activities, notices, logs): `pt-BR`, `en`, `es` or `fr`. The interface follows the browser or the choice in Settings › Language. See [Languages](#languages). |
 | `HABBLAUD_ACCOUNTS` | — | JSON to customize name, letter or color, matched by the account folder name. E.g. `[{"id":".claude-conta2","name":"Trabalho","short":"T","color":"#5cc97b"}]`. |
 
@@ -1150,6 +1152,7 @@ mod/      o mod do Habblaud e os plugins de permissões e de mensagens (plugins 
 | `GET /api/sessions/:conta/:sessionId/terminal` | SSE of the conversation of a session from the history (same protocol as the terminal); local access only. |
 | `GET /api/stats?day=AAAA-MM-DD` | My day stats (time per status, projects, accounts, hours, waits, tokens and cost). |
 | `GET /api/stats/days` | Days with stats (the last 30). |
+| `GET /api/agent-defs` | Registered agents: name, description, tools, model, isolation, memory and skills from each definition's header, with the runs of the last 30 days. Never the prompt. |
 | `GET /api/timeline/days` | Days recorded for the timelapse, with size and the time of the first and last entries. |
 | `GET /api/timeline/:dia` | A day's timeline (`AAAA-MM-DD`), in JSONL (gzipped). |
 | `GET /api/health` | Health: version, demo, Docker, terminal, answering and sending messages from the office, sources and usage status of each account. |
@@ -1172,6 +1175,7 @@ More server details in [`server/README.md`](server/README.md).
 | --- | --- | --- |
 | `<conta>/sessions/` | `/claude/<conta>/sessions` (read-only) | Open sessions and their status. |
 | `<conta>/projects/` | `/claude/<conta>/projects` (read-only) | Transcripts of the sessions and subagents. |
+| `<conta>/agents/` | `/claude/<conta>/agents` (read-only) | Agent definitions (only the header of each `.md` is read). `HABBLAUD_AGENT_DEFS=0` leaves it out. |
 | `~/.habblaud/usage/` | `/usage` (read-only) | Usage captured by the mod (or by the statusline tap). |
 | `<pasta do Codex>/sessions/`, `archived_sessions/`, `thread-writer-locks/` and `session_index.jsonl` | `/codex/<conta>/...` (read-only) | Codex conversations, locks of the open sessions and conversation names. A Codex folder without `sessions/` is left out. |
 | `~/.habblaud/codex-hook.key` | `/keys/codex-hook.key` (read-only) | Codex hook key (`docker:up` creates it if missing): in the container, the hook's events and requests arrive through Docker's network and only count with proof of it. On Linux with Docker Engine and your uid other than 1000 (the container user's), the key gets mode 0640 and the container gets its group (`group_add`), so it can read it, as long as that group is yours alone (otherwise `docker:up` warns and the key stays 0600). |

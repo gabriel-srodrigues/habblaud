@@ -32,6 +32,13 @@ interface FakeRoom {
  * `view` e os demais da lista do simulador) e as contas de `view.accounts` (passe só as do demo).
  * `tz` decide o "horário comercial" do perfil (o fuso do servidor, ou o do navegador no ?mock=1).
  */
+const DEMO_TYPES = [
+  { type: 'Explore', custom: false },
+  { type: 'code-reviewer', custom: true },
+  { type: 'general-purpose', custom: false },
+  { type: 'test-writer', custom: true },
+];
+
 export function seedDemoHistory(book: StatsBook, view: StatsView, now: number, tz: string, seed = hash32(`meu-dia:${hourStart(now)}`)): void {
   const rng = mulberry32(seed);
   const between = (a: number, b: number) => a + rng() * (b - a);
@@ -115,7 +122,11 @@ export function seedDemoHistory(book: StatsBook, view: StatsView, now: number, t
       for (const [status, ms] of parts) for (const r of mainRefs) book.addMsAt(r, status, hs, ms / mains, Math.min(now, hs + span));
       // Subagentes: um pouco de trabalho extra, em horas movimentadas.
       const subs = Math.round(level * between(0, 2.2));
-      for (let j = 0; j < subs; j++) book.addMsAt(ref(`s:demo-dia-${ri}-${hs}-${j}`), 'working', hs, working * between(0.15, 0.45), Math.min(now, hs + span));
+      for (let j = 0; j < subs; j++) {
+        const demoType = DEMO_TYPES[(ri + j) % DEMO_TYPES.length];
+        const subRef: AgentRef = { ...ref(`s:demo-dia-${ri}-${hs}-${j}`), type: demoType.type, custom: demoType.custom };
+        book.addMsAt(subRef, 'working', hs, working * between(0.15, 0.45), Math.min(now, hs + span));
+      }
 
       const workMin = working / 60_000;
       const at = hs + span / 2;

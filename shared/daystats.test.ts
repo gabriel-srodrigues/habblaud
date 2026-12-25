@@ -350,6 +350,71 @@ describe('limite de esperas por dia', () => {
   });
 });
 
+describe('por tipo de agente', () => {
+  const dev = (p: Partial<AgentInfo> = {}) =>
+    agent({ id: 'dev', kind: 'sub', parentId: 'main', agentType: 'backend-developer', customAgent: true, startedAt: T0 + S, statusSince: T0 + S, ...p });
+
+  it('tempo, execuções e tokens por tipo; quem não tem tipo fica de fora', () => {
+    const { tracker, day } = setup('UTC', T0 - H);
+    tracker.observe(view(agent({ id: 'main' })), T0);
+    tracker.observe(view(agent({ id: 'main' }), dev(), agent({ id: 'exp', kind: 'sub', parentId: 'main', agentType: 'Explore', startedAt: T0 + S, statusSince: T0 + S })), T0 + 2 * S);
+    tracker.observe(
+      view(agent({ id: 'main' }), dev({ stats: { toolCalls: 4, tokensIn: 30_000, tokensOut: 500, subagents: 0 } }), agent({ id: 'dev2', kind: 'sub', parentId: 'main', agentType: 'backend-developer', customAgent: true, startedAt: T0 + 3 * S, statusSince: T0 + 3 * S })),
+      T0 + MIN,
+    );
+    const d = day();
+    const byType = new Map(d.types.map((t) => [t.type, t]));
+    expect([...byType.keys()].sort()).toEqual(['Explore', 'backend-developer']);
+    const backend = byType.get('backend-developer')!;
+    expect(backend).toMatchObject({ custom: true, subagents: 2, sessions: 0 });
+    expect(backend.ms.working).toBe(58 * S);
+    expect(backend.counts).toMatchObject({ toolCalls: 4, tokensIn: 30_000, tokensOut: 500 });
+    expect(byType.get('Explore')).toMatchObject({ custom: false, subagents: 1 });
+    expect(d.totals.subagents).toBe(3);
+  });
+
+  it('sessão aberta com --agent conta como execução do tipo', () => {
+    const { tracker, day } = setup();
+    tracker.observe(view(agent({ id: 'm', agentType: 'frinus' })), T0);
+    tracker.observe(view(agent({ id: 'm', agentType: 'frinus' })), T0 + MIN);
+    expect(day().types).toMatchObject([{ type: 'frinus', sessions: 1, subagents: 0, custom: false }]);
+  });
+
+  it('espera por permissão entra no tipo e no total; outra espera só conta como espera', () => {
+    const { tracker, day } = setup('UTC', T0 - H);
+    const waiting = (p: Partial<AgentInfo>) => dev({ status: 'waiting', statusSince: T0 + S, ...p });
+    tracker.observe(view(waiting({ waitingFor: 'aprovar uma permissão' }), waiting({ id: 'rev', agentType: 'api-contract-reviewer', waitingFor: 'responder uma pergunta' })), T0 + S);
+    tracker.observe(view(waiting({ waitingFor: 'aprovar uma permissão' }), waiting({ id: 'rev', agentType: 'api-contract-reviewer', waitingFor: 'responder uma pergunta' })), T0 + MIN + S);
+    tracker.observe(view(dev({ statusSince: T0 + MIN + S }), agent({ id: 'rev', kind: 'sub', agentType: 'api-contract-reviewer', statusSince: T0 + MIN + S })), T0 + MIN + 2 * S);
+    const d = day();
+    const byType = new Map(d.types.map((t) => [t.type, t]));
+    expect(byType.get('backend-developer')).toMatchObject({ waits: 1, permissionWaits: 1, permissionWaitMs: MIN });
+    expect(byType.get('api-contract-reviewer')).toMatchObject({ waits: 1, permissionWaits: 0, permissionWaitMs: 0 });
+    expect(d.totals).toMatchObject({ waits: 2, permissionWaits: 1, permissionWaitMs: MIN });
+    expect(d.waits.find((w) => w.agentId === 'dev')).toMatchObject({ agentType: 'backend-developer', permission: true });
+    expect(d.waits.find((w) => w.agentId === 'rev')!.permission).toBeUndefined();
+  });
+
+  it('ida e volta pelo arquivo guarda tipos e marca de cadastrado; arquivo antigo, sem tipos, continua lendo', () => {
+    const { book, tracker } = setup('UTC', T0 - H);
+    tracker.observe(view(agent({ id: 'main' })), T0);
+    tracker.observe(view(agent({ id: 'main' }), dev()), T0 + 2 * S);
+    tracker.observe(view(agent({ id: 'main' }), dev()), T0 + MIN);
+    const file = JSON.parse(JSON.stringify(book.list()[0].toFile()));
+    const after = queryDay([parseDayFile(file, DAY)!], DAY, 'UTC', T0 + H);
+    expect(after.types).toEqual(queryDay(book.list(), DAY, 'UTC', T0 + H).types);
+    expect(after.types[0]).toMatchObject({ type: 'backend-developer', custom: true, subagents: 1 });
+    delete file.customTypes;
+    for (const h of file.hours) {
+      delete h.types;
+      h.agents = h.agents.map((a: string[]) => a.slice(0, 3));
+    }
+    const old = queryDay([parseDayFile(file, DAY)!], DAY, 'UTC', T0 + H);
+    expect(old.types).toEqual([]);
+    expect(old.totals.subagents).toBe(1);
+  });
+});
+
 describe('arquivo do dia', () => {
   it('ida e volta pelo JSON preserva a consulta', () => {
     const { book, tracker } = setup();

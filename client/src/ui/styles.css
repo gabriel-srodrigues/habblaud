@@ -481,6 +481,26 @@
   background: rgba(170, 140, 255, 0.16);
 }
 
+.ui-role--sub.is-custom {
+  color: #7fe0c3;
+  background: rgba(64, 200, 160, 0.16);
+}
+
+.ui-role--main.is-named {
+  color: #b9c7e4;
+  background: rgba(139, 152, 179, 0.16);
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.ui-agent__tags {
+  flex: none;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+}
+
 .ui-progress {
   position: relative;
   display: block;
@@ -1551,6 +1571,64 @@
 
 .ui-acc-filter.is-off .ui-acc-filter__name {
   text-decoration: line-through;
+}
+
+.ui-type-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ui-type-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg-soft);
+  color: var(--ui-text-violet);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+.ui-type-filter.is-custom {
+  color: #7fe0c3;
+}
+
+.ui-type-filter:hover {
+  background: var(--ui-bg-hover);
+}
+
+.ui-type-filter.is-on {
+  border-color: currentColor;
+  background: rgba(170, 140, 255, 0.16);
+}
+
+.ui-type-filter.is-custom.is-on {
+  background: rgba(64, 200, 160, 0.16);
+}
+
+.ui-type-filter__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-type-filter__count {
+  color: var(--ui-muted);
+  font-weight: 500;
+}
+
+.ui-root[data-visual-mode='light'] .ui-type-filter {
+  color: #573c9b;
+}
+
+.ui-root[data-visual-mode='light'] .ui-type-filter.is-custom {
+  color: #146b55;
 }
 
 .ui-side__scroll {
@@ -7876,6 +7954,54 @@ html.is-replay #world {
   font-variant-numeric: tabular-nums;
 }
 
+.ui-day__table--defs tbody th {
+  min-width: 220px;
+  max-width: 340px;
+  white-space: normal;
+}
+
+.ui-day__def-name {
+  display: block;
+}
+
+.ui-day__def-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ui-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ui-day__def-access {
+  padding: 1px 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+
+.ui-day__def-access.is-read {
+  color: var(--ui-muted);
+}
+
+.ui-day__def-access.is-write {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+
+.ui-day__table--defs tr.is-idle td:last-child {
+  color: var(--ui-muted);
+}
+
+.ui-day__def-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+}
+
 /* Dica: o valor primeiro, o status depois, com um traço da cor do status. */
 .ui-day__tip {
   position: absolute;
@@ -9051,6 +9177,126 @@ html.is-replay #world {
 
 .ui-ttab.is-drop-after::after {
   right: -2px;
+}
+
+/* ------------------------------------------------------------------ pedidos para responder */
+
+.ui-btn-inbox {
+  position: relative;
+}
+
+.ui-btn-inbox.has-high .ui-deliv-badge {
+  background: #ff6b6b;
+  color: #fff;
+}
+
+@media (min-width: 721px) {
+  .ui-inbox {
+    width: 440px;
+  }
+}
+
+.ui-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 6px;
+  list-style: none;
+}
+
+.ui-inbox__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-inbox__item:hover {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-accent-soft);
+}
+
+.ui-inbox__item.has-alto {
+  border-color: rgba(255, 107, 107, 0.6);
+  box-shadow: inset 3px 0 0 #ff6b6b;
+}
+
+.ui-inbox__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.ui-inbox__who {
+  font-size: 13px;
+}
+
+.ui-inbox__type {
+  padding: 0 6px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 3px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.ui-inbox__type.is-custom {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+.ui-inbox__meta {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ui-faint);
+}
+
+.ui-inbox__task,
+.ui-inbox__note {
+  font-size: 11.5px;
+  color: var(--ui-muted);
+}
+
+.ui-inbox__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.ui-inbox__body .ui-perm__risk {
+  margin-bottom: 0;
+  cursor: inherit;
+}
+
+.ui-inbox__kind {
+  font: 700 10.5px/1.5 var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-accent);
+}
+
+.ui-inbox__summary {
+  flex: 1 1 200px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ui-inbox__tech {
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ entregas */
@@ -11958,6 +12204,10 @@ html.is-replay #world {
 .ui-root[data-visual-mode='light'] .ui-trait,
 .ui-root[data-visual-mode='light'] .ui-day__badge {
   color: #573c9b;
+}
+
+.ui-root[data-visual-mode='light'] .ui-role--sub.is-custom {
+  color: #146b55;
 }
 
 .ui-root[data-visual-mode='light'] .ui-usage-card__flag,

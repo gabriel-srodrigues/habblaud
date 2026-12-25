@@ -16,6 +16,7 @@ const SERVICE = 'habblaud';
 const CONTAINER_ROOT = '/claude';
 /** Somente estas subpastas de cada conta entram no container. */
 const MOUNTED_SUBDIRS = ['projects', 'sessions'] as const;
+const AGENT_DEFS_SUBDIR = 'agents';
 /** Raiz das montagens do Codex dentro do container: /codex/<conta>/{sessions,archived_sessions,thread-writer-locks,session_index.jsonl}. */
 const CODEX_CONTAINER_ROOT = '/codex';
 /**
@@ -129,7 +130,12 @@ function realPath(p: string, kind: 'dir' | 'file'): string | undefined {
  * detectAccounts(dirs) e está na mesma ordem de `dirs`; o id (basename desambiguado) vira o
  * nome da pasta no container, então o servidor lá dentro deriva exatamente o mesmo id.
  */
-export function planMounts(dirs: string[], accounts: DetectedAccount[], resolveDir: (p: string) => string | undefined = realDir): AccountMount[] {
+export function planMounts(
+  dirs: string[],
+  accounts: DetectedAccount[],
+  resolveDir: (p: string) => string | undefined = realDir,
+  opts: { agentDefs?: boolean } = {},
+): AccountMount[] {
   const out: AccountMount[] = [];
   dirs.forEach((hostDir, i) => {
     const account = accounts[i];
@@ -139,6 +145,8 @@ export function planMounts(dirs: string[], accounts: DetectedAccount[], resolveD
       const source = resolveDir(join(hostDir, sub));
       if (source) binds.push({ source, target: posix.join(mountDir, sub) });
     }
+    const agents = binds.length && opts.agentDefs !== false ? resolveDir(join(hostDir, AGENT_DEFS_SUBDIR)) : undefined;
+    if (agents) binds.push({ source: agents, target: posix.join(mountDir, AGENT_DEFS_SUBDIR) });
     if (binds.length) out.push({ account, hostDir, mountDir, binds });
   });
   return out;
@@ -270,7 +278,7 @@ export function renderOverride(
   const lines = [
     `# Gerado por scripts/docker-up.ts em ${generatedAt.toISOString()} — não edite: é recriado a cada \`npm run docker:up\`.`,
     '# Contém caminhos do host e e-mails das contas: fica fora do git e com permissão 600.',
-    '# Montagens: SOMENTE <conta>/projects, <conta>/sessions e a pasta do uso do statusline, todas somente leitura.',
+    '# Montagens: SOMENTE <conta>/projects, <conta>/sessions, <conta>/agents (definições de agentes; HABBLAUD_AGENT_DEFS=0 tira) e a pasta do uso do statusline, todas somente leitura.',
     ...(codex.length
       ? ['# Codex: SOMENTE <pasta>/sessions, <pasta>/archived_sessions, <pasta>/thread-writer-locks e <pasta>/session_index.jsonl, somente leitura.']
       : []),

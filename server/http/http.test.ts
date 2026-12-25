@@ -126,8 +126,8 @@ describe('API HTTP', () => {
     await readUntil(/event: feed\n/);
     expect(text).toMatch(/^retry: 2000\n\nevent: snapshot\ndata: \{/);
     env.office.addActivity('.claude:1', { id: 'act-x', at: Date.now(), kind: 'read', icon: '📖', text: 'Lendo a.ts' }, true);
-    await readUntil(/"id":"act-x"/);
-    expect(text).toContain('event: feed\ndata: [{"id":"act-x"');
+    await readUntil(/event: feed\ndata: \[\{"id":"act-x"/);
+    expect(text).toContain('event: snapshot\ndata: {"rev":2');
     ctrl.abort();
   });
 
@@ -146,6 +146,19 @@ describe('API HTTP', () => {
     expect(await check.json()).toMatchObject({ state: 'off' });
     expect((await fetch(`${env.base}/api/updates/check`)).status).toBe(405);
     expect(((await (await fetch(`${env.base}/api/health`)).json()) as { updates: unknown }).updates).toEqual({ state: 'off', available: false });
+  });
+
+  it('GET /api/agent-defs: 404 sem o leitor; com ele devolve as definições; só leitura', async () => {
+    expect((await fetch(`${env.base}/api/agent-defs`)).status).toBe(404);
+    const body = { defs: [{ name: 'api-reviewer', scope: 'user' as const, access: 'read' as const, runsCommands: true, usage: { runs: 0 } }], userScope: true, projectScope: false, days: 30 };
+    const other = await start({ agentDefs: () => body });
+    try {
+      expect(await (await fetch(`${other.base}/api/agent-defs`)).json()).toEqual(body);
+      expect((await fetch(`${other.base}/api/agent-defs`, { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(405);
+    } finally {
+      await other.close();
+      other.cleanup();
+    }
   });
 
   it('com verificador: GET devolve o status e o POST pede uma verificação manual', async () => {

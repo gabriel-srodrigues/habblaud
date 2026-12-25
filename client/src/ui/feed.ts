@@ -6,14 +6,14 @@ import type { UiComponent, UiContext } from './context';
 import { h, KeyedList, setAttr, setHidden, setText, setTitle } from './dom';
 import { formatClock } from './format';
 import { ICONS } from './icons';
-import { shellDoneKind } from './model';
+import { matchesTypes, shellDoneKind } from './model';
 import { officeIsEmpty } from './overlays';
 import { createAccountChip, updateAccountChip } from './widgets';
 import { tr } from '../../../shared/i18n';
 
 const VISIBLE = 50;
 
-type AgentMeta = Pick<AgentInfo, 'seed' | 'look' | 'kind' | 'account' | 'parts'>;
+type AgentMeta = Pick<AgentInfo, 'seed' | 'look' | 'kind' | 'account' | 'parts' | 'agentType'>;
 
 export class FeedPanel implements UiComponent {
   readonly el: HTMLElement;
@@ -100,8 +100,8 @@ export class FeedPanel implements UiComponent {
   render(): void {
     for (const a of this.ctx.store.snapshot?.agents ?? []) {
       const m = this.meta.get(a.id);
-      if (!m || m.seed !== a.seed || m.account !== a.account || partsKey(m.parts) !== partsKey(a.parts)) {
-        this.meta.set(a.id, { seed: a.seed, look: a.look, kind: a.kind, account: a.account, parts: a.parts });
+      if (!m || m.seed !== a.seed || m.account !== a.account || m.agentType !== a.agentType || partsKey(m.parts) !== partsKey(a.parts)) {
+        this.meta.set(a.id, { seed: a.seed, look: a.look, kind: a.kind, account: a.account, parts: a.parts, agentType: a.agentType });
       }
     }
     const open = this.ctx.isPanelOpen('feed');
@@ -111,24 +111,32 @@ export class FeedPanel implements UiComponent {
 
     // Filtro por conta da barra lateral: também vale para o feed.
     const hidden = this.ctx.prefs.hiddenAccounts;
-    const filtering = hidden.length > 0;
+    const types = this.ctx.typeFilter;
+    const filtering = hidden.length > 0 || types.size > 0;
     const visible = filtering ? this.items.filter((f) => this.visible(f)) : this.items;
     const pending = filtering ? this.pending.filter((f) => this.visible(f)) : this.pending;
     let newCount = 0;
-    for (const [account, count] of this.pendingCounts) if (!account || !hidden.includes(account)) newCount += count;
+    if (types.size) newCount = pending.length;
+    else for (const [account, count] of this.pendingCounts) if (!account || !hidden.includes(account)) newCount += count;
     setHidden(this.newPill, !(paused && newCount > 0 && open));
     if (newCount) setText(this.newPill, newCount === 1 ? tr('1 nova') : tr('{0} novas', [Math.min(newCount, 99)]));
     // Escritório vazio: o cartão central já explica; o feed só mostra o que houver de antes.
     setHidden(this.empty, visible.length > 0 || officeIsEmpty(this.ctx));
     setText(
       this.empty,
-      filtering && this.items.length > 0 ? tr('Nenhum evento das contas selecionadas.') : tr('Os eventos dos agentes aparecem aqui assim que acontecem.'),
+      filtering && this.items.length > 0
+        ? types.size
+          ? tr('Nenhum evento dos tipos de agente selecionados.')
+          : tr('Nenhum evento das contas selecionadas.')
+        : tr('Os eventos dos agentes aparecem aqui assim que acontecem.'),
     );
     setHidden(this.filterNote, !filtering);
     if (filtering) {
       const names = hidden.map((id) => this.ctx.account(id)?.name ?? id);
       setText(this.filterNote, tr('filtrado'));
-      setTitle(this.filterNote, tr('Sem {0} (filtro da barra lateral)', [names.join(', ')]));
+      const without = names.length ? tr('Sem {0} (filtro da barra lateral)', [names.join(', ')]) : '';
+      const only = types.size ? tr('Só {0} (filtro da barra lateral)', [[...types].join(', ')]) : '';
+      setTitle(this.filterNote, [only, without].filter(Boolean).join(' · '));
     }
 
     const latest = pending[pending.length - 1] ?? visible[visible.length - 1];
@@ -150,7 +158,8 @@ export class FeedPanel implements UiComponent {
 
   private visible(f: FeedItem): boolean {
     const acc = this.accountOf(f);
-    return !acc || !this.ctx.prefs.hiddenAccounts.includes(acc);
+    if (acc && this.ctx.prefs.hiddenAccounts.includes(acc)) return false;
+    return matchesTypes({ agentType: this.meta.get(f.agentId)?.agentType ?? this.ctx.agent(f.agentId)?.agentType }, this.ctx.typeFilter);
   }
 
   private appendPending(fresh: FeedItem[]): void {
@@ -178,7 +187,7 @@ export class FeedPanel implements UiComponent {
     this.pendingCounts.clear();
     this.items = this.items.slice(-VISIBLE);
     this.pruneMeta();
-    this.rows.sync(this.ctx.prefs.hiddenAccounts.length ? this.items.filter((f) => this.visible(f)) : this.items);
+    this.rows.sync(this.ctx.prefs.hiddenAccounts.length || this.ctx.typeFilter.size ? this.items.filter((f) => this.visible(f)) : this.items);
     const scroller = this.list.parentElement!;
     requestAnimationFrame(() => {
       scroller.scrollTop = scroller.scrollHeight;

@@ -242,4 +242,19 @@ describe('DayStatsService: modo demonstração', () => {
       tmp.cleanup();
     }
   });
+
+  it('typeUsage: execuções por tipo somadas nos dias guardados, com o dia mais recente', () => {
+    const env = setup(null);
+    const svc = env.make();
+    const sub = (id: string) => agent({ id, kind: 'sub', agentType: 'backend-developer', customAgent: true });
+    env.set(snapOf([agent({ id: 'main' }), sub('s1')]));
+    svc.sample();
+    env.run(svc, T0 + 10 * S);
+    env.set(snapOf([]));
+    env.clock.now = T0 + 24 * H;
+    svc.sample();
+    env.set(snapOf([sub('s2'), sub('s3')]));
+    env.run(svc, T0 + 24 * H + 10 * S);
+    expect([...svc.typeUsage('UTC')]).toEqual([['backend-developer', { runs: 3, lastDay: '2026-10-09' }]]);
+  });
 });

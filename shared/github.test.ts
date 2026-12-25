@@ -1,6 +1,6 @@
 // Eventos do GitHub: textos (avisos/atividades/faixas) e ciclo de vida dos efeitos das salas.
 import { describe, expect, it } from 'vitest';
-import { ALARM_MS, bannerOf, describeGitHubEvent, GITHUB_TOOL, PARTY_MS, RoomEffects } from './github';
+import { ALARM_MS, bannerOf, describeGitHubEvent, GITHUB_TOOL, githubEventKey, PARTY_MS, RoomEffects } from './github';
 
 const T0 = 1_700_000_000_000;
 
@@ -86,5 +86,25 @@ describe('efeitos das salas', () => {
     expect(fx.apply('/r', { kind: 'push', branch: 'main' }, T0)).toBe(false);
     expect(fx.apply('/r', { kind: 'ci_passed' }, T0)).toBe(false);
     expect(fx.get('/r', T0)).toBeUndefined();
+  });
+});
+
+describe('GitHub Projects', () => {
+  it('aviso e atividade da leitura e das mudanças do board', () => {
+    const read = describeGitHubEvent({ kind: 'board_read', project: 3, owner: 'tecnopampa', items: 42 }, 'Leo', 'api');
+    expect(read).toMatchObject({ notice: '📋 Leo conferiu o board #3 de tecnopampa em api', level: 'info' });
+    expect(read.activity).toMatchObject({ icon: '📋', text: 'Conferiu o board #3 de tecnopampa', detail: '42 itens no board', tool: GITHUB_TOOL });
+    expect(describeGitHubEvent({ kind: 'board_read' }, 'Leo', 'api').activity).toMatchObject({ text: 'Conferiu o board do GitHub Projects', detail: 'GitHub Projects' });
+    expect(describeGitHubEvent({ kind: 'board_updated', project: 3, action: 'added' }, 'Leo', 'api').notice).toBe('📋 Leo adicionou um item ao board #3 em api');
+  });
+
+  it('o board não mexe na sala e cada board tem a sua chave de aviso', () => {
+    const fx = new RoomEffects();
+    expect(fx.apply('/r', { kind: 'board_read', project: 3 }, T0)).toBe(false);
+    expect(bannerOf({ kind: 'board_updated', action: 'edited' })).toBeUndefined();
+    const key = (project: number, owner: string) => githubEventKey({ kind: 'board_read', project, owner });
+    expect(key(3, 'tecnopampa')).not.toBe(key(3, 'slicefair'));
+    expect(key(3, 'tecnopampa')).not.toBe(key(4, 'tecnopampa'));
+    expect(githubEventKey({ kind: 'pr_opened', number: 12 })).toBe('pr_opened:12::');
   });
 });

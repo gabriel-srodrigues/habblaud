@@ -183,6 +183,8 @@ export interface AgentContext {
   window?: number;
 }
 
+export type SessionOrigin = 'background' | 'scheduled' | 'desktop';
+
 export interface AgentInfo {
   /**
    * Estável enquanto o agente existir. Claude Code: principal "<conta>:<pid>", sub "<sessionId>:<agentId>".
@@ -203,6 +205,10 @@ export interface AgentInfo {
   look: 'f' | 'm';
   /** Papel. Principal: "Agente principal". Sub: tipo do subagente ("Explore", "Plan", "fork"...). */
   role: string;
+  agentType?: string;
+  customAgent?: true;
+  origin?: SessionOrigin;
+  worktree?: string;
   /** Título da sessão (principal) ou descrição da tarefa (sub). */
   title?: string;
   sessionId: string;

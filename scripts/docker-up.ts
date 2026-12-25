@@ -150,6 +150,11 @@ export function codexDisabled(env: NodeJS.ProcessEnv, envFile?: string): boolean
   return !!v && !/^(1|true|yes|sim|on)$/i.test(v);
 }
 
+export function agentDefsDisabled(env: NodeJS.ProcessEnv, envFile?: string): boolean {
+  const v = (env.HABBLAUD_AGENT_DEFS ?? envFileValue(envFile ?? '', 'HABBLAUD_AGENT_DEFS'))?.trim();
+  return !!v && !/^(1|true|yes|sim|on)$/i.test(v);
+}
+
 /**
  * Dica do fim do docker:up sobre o mod: só aparece quando nenhuma conta tem o mod instalado (quem já instalou
  * recebe a atualização automática, ou um aviso). Sem o CLI do Claude Code, não dá para saber: fica quieto.
@@ -518,7 +523,7 @@ async function up(opts: Options, port: number): Promise<void> {
   const ownDirs = discoverClaudeDirs(process.env, HOME);
   const dirs = discoverObservedClaudeDirs(process.env, HOME);
   const accounts = detectAccounts(dirs, { home: HOME, env: process.env });
-  const mounts = planMounts(dirs, accounts);
+  const mounts = planMounts(dirs, accounts, undefined, { agentDefs: !agentDefsDisabled(process.env, readEnvFile()) });
   if (!mounts.length) {
     warn(
       tr('nenhuma pasta do Claude Code (com projects/ ou sessions/) foi encontrada em ~/.claude*.\n') +
@@ -527,7 +532,7 @@ async function up(opts: Options, port: number): Promise<void> {
     );
   }
   for (const m of mounts) {
-    const subdirs = m.binds.map((b) => posix.basename(b.target)).join(' e ');
+    const subdirs = m.binds.map((b) => posix.basename(b.target)).join(', ');
     say(tr('Conta {0} ({1}): monta {2} de {3}, somente leitura.', [m.account.short, m.account.id, subdirs, tildify(m.hostDir)]));
   }
   for (const dir of dirs) {

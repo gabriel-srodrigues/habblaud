@@ -10,6 +10,7 @@
 // dois concordam sobre onde o dia começa e termina.
 import type { AgentInfo, AgentStatus } from './types';
 import { tr } from './i18n';
+import { waitsForPermission } from './activity';
 
 export const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -80,6 +81,13 @@ export interface AccountDayStats extends StatsTotals {
   color: string;
 }
 
+export interface TypeDayStats extends StatsTotals {
+  type: string;
+  custom: boolean;
+  permissionWaits: number;
+  permissionWaitMs: number;
+}
+
 export interface HourDayStats {
   /** Início do balde (epoch ms). */
   t: number;
@@ -99,6 +107,8 @@ export interface WaitDayStats {
   ms: number;
   /** Motivo (ex.: "aprovar uma permissão"), quando conhecido. */
   reason?: string;
+  agentType?: string;
+  permission?: true;
   /** O agente continua esperando agora. */
   ongoing?: boolean;
 }
@@ -114,9 +124,12 @@ export interface DayStats {
   totals: StatsTotals & {
     /** Tempo de relógio com pelo menos um agente esperando você (sem somar agentes). */
     waitWallMs: number;
+    permissionWaits: number;
+    permissionWaitMs: number;
   };
   /** Do que mais esperou você para o que menos esperou. */
   rooms: RoomDayStats[];
+  types: TypeDayStats[];
   /** Do que mais trabalhou para o que menos trabalhou. */
   accounts: AccountDayStats[];
   hours: HourDayStats[];
@@ -362,8 +375,9 @@ export interface HourBucket {
   counts: StatsCounts;
   rooms: Map<string, StatsPart>;
   accounts: Map<string, StatsPart>;
-  /** Quem esteve presente nesta hora: 'm:<sessionId>' (sessão) ou 's:<id>' (subagente) -> [sala, conta]. */
-  agents: Map<string, [string, string]>;
+  types: Map<string, StatsPart>;
+  /** Quem esteve presente nesta hora: 'm:<sessionId>' (sessão) ou 's:<id>' (subagente) -> [sala, conta, tipo]. */
+  agents: Map<string, [string, string, string]>;
 }
 
 export interface AccountMeta {
@@ -381,12 +395,14 @@ export interface WaitRecord {
   start: number;
   end: number;
   reason?: string;
+  agentType?: string;
+  permission?: true;
   /** Ainda aberto na última amostra (num arquivo carregado no boot: o servidor parou durante a espera). */
   open?: boolean;
 }
 
 function newBucket(t: number): HourBucket {
-  return { t, ms: zeroMs(), waitWallMs: 0, counts: zeroCounts(), rooms: new Map(), accounts: new Map(), agents: new Map() };
+  return { t, ms: zeroMs(), waitWallMs: 0, counts: zeroCounts(), rooms: new Map(), accounts: new Map(), types: new Map(), agents: new Map() };
 }
 
 function partOf(map: Map<string, StatsPart>, key: string): StatsPart {
@@ -405,6 +421,7 @@ export class DayData {
   /** Sala -> nome exibido. */
   readonly rooms = new Map<string, string>();
   readonly accounts = new Map<string, AccountMeta>();
+  readonly customTypes = new Set<string>();
   waits: WaitRecord[] = [];
   /** Mudou desde a última gravação. */
   dirty = false;
@@ -438,10 +455,12 @@ export class DayData {
           counts: { ...b.counts },
           rooms: parts(b.rooms),
           accounts: parts(b.accounts),
-          agents: [...b.agents].map(([k, [r, a]]) => [k, r, a]),
+          ...(b.types.size ? { types: parts(b.types) } : {}),
+          agents: [...b.agents].map(([k, [r, a, type]]) => (type ? [k, r, a, type] : [k, r, a])),
         })),
       rooms: [...this.rooms],
       accounts: [...this.accounts].map(([id, m]) => [id, { ...m }]),
+      ...(this.customTypes.size ? { customTypes: [...this.customTypes] } : {}),
       waits: this.waits.map((w) => ({ ...w })),
     };
   }
@@ -459,10 +478,12 @@ export interface StatsDayFile {
     counts: StatsCounts;
     rooms: Array<[string, StatsPart]>;
     accounts: Array<[string, StatsPart]>;
-    agents: Array<[string, string, string]>;
+    types?: Array<[string, StatsPart]>;
+    agents: Array<[string, string, string] | [string, string, string, string]>;
   }>;
   rooms: Array<[string, string]>;
   accounts: Array<[string, AccountMeta]>;
+  customTypes?: string[];
   waits: WaitRecord[];
 }
 
@@ -525,11 +546,12 @@ export function parseDayFile(raw: unknown, key: string): DayData | null {
     b.counts = countsFrom(ho.counts);
     b.rooms = partsFrom(ho.rooms);
     b.accounts = partsFrom(ho.accounts);
+    b.types = partsFrom(ho.types);
     if (Array.isArray(ho.agents)) {
       for (const a of ho.agents.slice(0, LIMITS.agents)) {
         if (!Array.isArray(a)) continue;
         const k = text(a[0]);
-        if (k) b.agents.set(k, [text(a[1]) ?? '', text(a[2]) ?? '']);
+        if (k) b.agents.set(k, [text(a[1]) ?? '', text(a[2]) ?? '', text(a[3], LIMITS.name) ?? '']);
       }
     }
     d.hours.set(b.t, b);
@@ -556,6 +578,12 @@ export function parseDayFile(raw: unknown, key: string): DayData | null {
       });
     }
   }
+  if (Array.isArray(o.customTypes)) {
+    for (const t of o.customTypes.slice(0, LIMITS.parts)) {
+      const type = text(t, LIMITS.name);
+      if (type) d.customTypes.add(type);
+    }
+  }
   if (Array.isArray(o.waits)) {
     for (const w of o.waits.slice(0, MAX_WAITS_PER_DAY)) {
       const wo = obj(w);
@@ -574,6 +602,9 @@ export function parseDayFile(raw: unknown, key: string): DayData | null {
       };
       const reason = text(wo.reason, LIMITS.name);
       if (reason) rec.reason = reason;
+      const agentType = text(wo.agentType, LIMITS.name);
+      if (agentType) rec.agentType = agentType;
+      if (wo.permission === true) rec.permission = true;
       if (wo.open === true) rec.open = true;
       d.waits.push(rec);
     }
@@ -590,6 +621,8 @@ export interface AgentRef {
   roomName: string;
   account: string;
   accountMeta?: AccountMeta;
+  type?: string;
+  custom?: boolean;
 }
 
 /**
@@ -654,6 +687,11 @@ export class StatsBook {
     const m = ref.accountMeta;
     const cur = day.accounts.get(ref.account);
     if (m && (!cur || cur.name !== m.name || cur.short !== m.short || cur.color !== m.color)) day.accounts.set(ref.account, { ...m });
+    if (ref.type && ref.custom) day.customTypes.add(ref.type);
+  }
+
+  private presence(ref: AgentRef): [string, string, string] {
+    return [ref.room, ref.account, ref.type ?? ''];
   }
 
   /** Soma `ms` de `status` na hora que começa em `hour` (sem partir: o demo usa para montar horas inteiras). */
@@ -663,7 +701,8 @@ export class StatsBook {
     b.ms[status] += ms;
     partOf(b.rooms, ref.room).ms[status] += ms;
     partOf(b.accounts, ref.account).ms[status] += ms;
-    if (!b.agents.has(ref.key)) b.agents.set(ref.key, [ref.room, ref.account]);
+    if (ref.type) partOf(b.types, ref.type).ms[status] += ms;
+    if (!b.agents.has(ref.key)) b.agents.set(ref.key, this.presence(ref));
     this.note(day, ref);
     this.touch(day, at);
   }
@@ -672,7 +711,7 @@ export class StatsBook {
   markPresent(ref: AgentRef, at: number): void {
     const { day, b } = this.slot(at);
     if (b.agents.has(ref.key)) return;
-    b.agents.set(ref.key, [ref.room, ref.account]);
+    b.agents.set(ref.key, this.presence(ref));
     this.note(day, ref);
     this.touch(day, at);
   }
@@ -688,6 +727,7 @@ export class StatsBook {
     b.counts[key] += n;
     partOf(b.rooms, ref.room).counts[key] += n;
     partOf(b.accounts, ref.account).counts[key] += n;
+    if (ref.type) partOf(b.types, ref.type).counts[key] += n;
     this.note(day, ref);
     this.touch(day, at);
   }
@@ -753,10 +793,12 @@ export class StatsBook {
 
 interface Agg extends StatsTotals {
   agents: Set<string>;
+  permissionWaits: number;
+  permissionWaitMs: number;
 }
 
 function newAgg(): Agg {
-  return { ms: zeroMs(), counts: zeroCounts(), sessions: 0, subagents: 0, waits: 0, longestWaitMs: 0, agents: new Set() };
+  return { ms: zeroMs(), counts: zeroCounts(), sessions: 0, subagents: 0, waits: 0, longestWaitMs: 0, agents: new Set(), permissionWaits: 0, permissionWaitMs: 0 };
 }
 
 function finishAgg(a: Agg): StatsTotals {
@@ -790,8 +832,10 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
   const roomNames = new Map<string, string>();
   const accMeta = new Map<string, AccountMeta>();
   const hours = new Map<number, HourBucket>();
+  const customTypes = new Set<string>();
   let updatedAt = 0;
   for (const d of sorted) {
+    for (const type of d.customTypes) customTypes.add(type);
     for (const [id, n] of d.rooms) roomNames.set(id, n);
     for (const [id, m] of d.accounts) accMeta.set(id, m);
     for (const [t, b] of d.hours) if (hourInRange(t, start, end)) hours.set(t, b);
@@ -801,6 +845,7 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
   let waitWallMs = 0;
   const rooms = new Map<string, Agg>();
   const accounts = new Map<string, Agg>();
+  const types = new Map<string, Agg>();
   for (const b of hours.values()) {
     addMsTo(total.ms, b.ms);
     addCountsTo(total.counts, b.counts);
@@ -815,10 +860,16 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
       addMsTo(a.ms, p.ms);
       addCountsTo(a.counts, p.counts);
     }
-    for (const [k, [room, acc]] of b.agents) {
+    for (const [id, p] of b.types) {
+      const a = aggOf(types, id);
+      addMsTo(a.ms, p.ms);
+      addCountsTo(a.counts, p.counts);
+    }
+    for (const [k, [room, acc, type]] of b.agents) {
       total.agents.add(k);
       aggOf(rooms, room).agents.add(k);
       aggOf(accounts, acc).agents.add(k);
+      if (type) aggOf(types, type).agents.add(k);
     }
     for (const d of sorted) if (d.hours.get(b.t) === b && d.updatedAt > updatedAt) updatedAt = d.updatedAt;
   }
@@ -837,9 +888,15 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
   }
   for (const w of waits) {
     const ms = w.end - w.start;
-    for (const a of [total, aggOf(rooms, w.roomId), aggOf(accounts, w.account)]) {
+    const touched = [total, aggOf(rooms, w.roomId), aggOf(accounts, w.account)];
+    if (w.agentType) touched.push(aggOf(types, w.agentType));
+    for (const a of touched) {
       a.waits++;
       if (ms > a.longestWaitMs) a.longestWaitMs = ms;
+      if (w.permission) {
+        a.permissionWaits++;
+        a.permissionWaitMs += ms;
+      }
     }
   }
   const top = [...waits].sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start).slice(0, opts.top ?? TOP_WAITS);
@@ -861,13 +918,18 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
     })
     .sort((a, b) => b.ms.working - a.ms.working || totalMs(b.ms) - totalMs(a.ms) || a.name.localeCompare(b.name));
 
+  const typeList: TypeDayStats[] = [...types]
+    .map(([type, a]) => ({ type, custom: customTypes.has(type), ...finishAgg(a), permissionWaits: a.permissionWaits, permissionWaitMs: Math.round(a.permissionWaitMs) }))
+    .sort((a, b) => b.ms.working - a.ms.working || totalMs(b.ms) - totalMs(a.ms) || a.type.localeCompare(b.type));
+
   const out: DayStats = {
     day: dayKey,
     tz,
     start,
     end,
-    totals: { ...finishAgg(total), waitWallMs: Math.round(waitWallMs) },
+    totals: { ...finishAgg(total), waitWallMs: Math.round(waitWallMs), permissionWaits: total.permissionWaits, permissionWaitMs: Math.round(total.permissionWaitMs) },
     rooms: roomList,
+    types: typeList,
     accounts: accountList,
     hours: hourList,
     waits: top.map((w) => {
@@ -882,6 +944,8 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
         ms: w.end - w.start,
       };
       if (w.reason) item.reason = w.reason;
+      if (w.agentType) item.agentType = w.agentType;
+      if (w.permission) item.permission = true;
       if (w.open && now - w.end < 10_000) item.ongoing = true;
       return item;
     }),
@@ -1011,6 +1075,10 @@ export class StatsTracker {
       };
       const meta = accounts.get(a.account);
       if (meta) ref.accountMeta = meta;
+      if (a.agentType) {
+        ref.type = a.agentType;
+        if (a.customAgent) ref.custom = true;
+      }
       let t = this.tracks.get(a.id);
       let sampleDt = dt;
       if (!t) {
@@ -1102,6 +1170,8 @@ export class StatsTracker {
     }
     const rec: WaitRecord = { agentId: a.id, agentName: a.name, roomId: a.roomId, account: a.account, start: s, end: e, open: true };
     if (a.waitingFor) rec.reason = a.waitingFor;
+    if (a.agentType) rec.agentType = a.agentType;
+    if (waitsForPermission(a)) rec.permission = true;
     this.book.addWait(rec);
     t.wait = rec;
   }

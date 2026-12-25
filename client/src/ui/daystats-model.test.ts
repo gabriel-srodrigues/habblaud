@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, WaitDayStats } from '../../../shared/daystats';
+import type { AgentDefinitionView } from '../../../shared/agentdefs';
+import type { AccountDayStats, DayStats, HourDayStats, RoomDayStats, StatusMs, TypeDayStats, WaitDayStats } from '../../../shared/daystats';
 import {
   accountCards,
   ALL_VISIBLE,
@@ -18,6 +19,13 @@ import {
   statusSummary,
   statusTable,
   waitRows,
+  typeHead,
+  typeRows,
+  agentAccessLabel,
+  agentDefHead,
+  agentDefRows,
+  agentDefsSummary,
+  demoAgentDefs,
 } from './daystats-model';
 
 const MIN = 60_000;
@@ -177,8 +185,9 @@ describe('contas, esperas e destaques', () => {
       tz: 'UTC',
       start: 0,
       end: 0,
-      totals: { ...totals({ ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }), sessions: 3, subagents: 1, waits: 4, counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }) }), waitWallMs: 35 * MIN },
+      totals: { ...totals({ ms: ms({ waiting: 48 * MIN, working: 5 * H + 20 * MIN }), sessions: 3, subagents: 1, waits: 4, counts: counts({ prompts: 12, toolCalls: 300, tasksDone: 1, tokensIn: 2_000_000, tokensOut: 50_000 }) }), waitWallMs: 35 * MIN, permissionWaits: 2, permissionWaitMs: 9 * MIN },
       rooms: [],
+      types: [],
       accounts: [],
       hours: [],
       waits: [{ agentId: 'a', agentName: 'Marina', roomId: '/p/loja', roomName: 'loja', account: '.c', start: t, end: t + 12 * MIN, ms: 12 * MIN }],
@@ -189,6 +198,7 @@ describe('contas, esperas e destaques', () => {
       waits: '4 esperas',
       longest: '12 min · Marina em loja, às 14:32',
       wall: 'Alguém esperou por você durante 35 min do dia',
+      permission: '9 min esperando você aprovar permissões (2 pedidos)',
       working: '5 h 20 min',
       sessions: '3',
       subagents: '1 subagente',
@@ -199,14 +209,79 @@ describe('contas, esperas e destaques', () => {
       costHint: 'Os transcripts não trouxeram o custo',
     });
     expect(isEmptyDay(stats)).toBe(false);
-    const empty = { ...stats, totals: { ...totals(), waitWallMs: 0 }, waits: [] };
+    const empty = { ...stats, totals: { ...totals(), waitWallMs: 0, permissionWaits: 0, permissionWaitMs: 0 }, waits: [] };
     expect(isEmptyDay(empty)).toBe(true);
-    expect(highlights(empty, clock)).toMatchObject({ waits: 'nenhuma espera', longest: '', wall: '', costHint: 'Nenhum gasto registrado' });
+    expect(highlights(empty, clock)).toMatchObject({ waits: 'nenhuma espera', longest: '', wall: '', permission: '', costHint: 'Nenhum gasto registrado' });
+  });
+
+  it('por tipo de agente: execuções, média por execução, tokens e espera por permissão', () => {
+    const type = (p: Partial<TypeDayStats> & Pick<TypeDayStats, 'type'>): TypeDayStats => ({ custom: false, permissionWaits: 0, permissionWaitMs: 0, ...totals(), ...p });
+    const rows = typeRows([
+      type({ type: 'backend-developer', custom: true, subagents: 3, ms: ms({ working: 90 * MIN }), counts: counts({ tokensIn: 1_200_000, tokensOut: 300_000 }), waits: 2, permissionWaits: 1, permissionWaitMs: 4 * MIN }),
+      type({ type: 'frinus', sessions: 1, ms: ms({ working: 10 * MIN }) }),
+      type({ type: 'vazio' }),
+    ]);
+    expect(typeHead()).toHaveLength(7);
+    expect(rows.map((r) => r.cells)).toEqual([
+      ['backend-developer (cadastrado)', '3', '1 h 30 min', '30 min', '1,5 M', '2', '4 min'],
+      ['frinus', '1', '10 min', '10 min', '0', '—', '—'],
+    ]);
+    expect(rows[0]).toMatchObject({ type: 'backend-developer', custom: true, runs: 3 });
+  });
+
+  it('a espera leva o tipo do agente quando ele tem', () => {
+    const t = Date.UTC(2026, 9, 8, 14, 32);
+    const [row] = waitRows([{ agentId: 'a', agentName: 'Marina', roomId: '/p', roomName: 'loja', account: '.c', start: t, end: t + MIN, ms: MIN, agentType: 'backend-developer' }], clock);
+    expect(row.agentType).toBe('backend-developer');
   });
 
   it('tabela equivalente', () => {
     const t = statusTable([{ name: 'loja', ms: ms({ waiting: 5 * MIN, working: H }) }], (r) => r.name, new Set(['waiting', 'working']));
     expect(t.head).toEqual(['Esperando você', 'Trabalhando', 'Total']);
     expect(t.rows).toEqual([['loja', '5 min', '1 h', '1 h 5 min']]);
+  });
+});
+
+describe('agentes cadastrados', () => {
+  const def = (over: Partial<AgentDefinitionView> = {}): AgentDefinitionView => ({ name: 'api-reviewer', scope: 'user', account: '.claude', access: 'read', runsCommands: true, usage: { runs: 0 }, ...over });
+
+  it('linha: acesso, modelo herdado, isolamento, onde vale e última execução', () => {
+    const rows = agentDefRows(
+      [
+        def({ description: 'Revisa contratos.', model: 'inherit' }),
+        def({ name: 'backend-developer', access: 'write', model: 'sonnet', isolation: 'worktree', usage: { runs: 1234, lastDay: '2026-12-23' } }),
+        def({ name: 'da-loja', scope: 'project', account: undefined, project: '/Users/fulano/dev/loja', access: 'write', runsCommands: false, usage: { runs: 2, lastDay: '2026-12-24' } }),
+      ],
+      '2026-12-24',
+    );
+    expect(rows.map((r) => [r.name, r.access, r.model, r.isolation, r.where, r.runs, r.last, r.neverRan])).toEqual([
+      ['api-reviewer', 'Só leitura · roda comandos', 'o da sessão', '—', 'Todas as pastas', '—', 'Nunca rodou', true],
+      ['backend-developer', 'Edita arquivos · roda comandos', 'sonnet', 'worktree próprio', 'Todas as pastas', '1.234', 'Ontem', false],
+      ['da-loja', 'Edita arquivos', 'o da sessão', '—', 'Projeto loja', '2', 'Hoje', false],
+    ]);
+    expect(rows[0].description).toBe('Revisa contratos.');
+    expect(new Set(rows.map((r) => r.key)).size).toBe(3);
+  });
+
+  it('com agentes em mais de uma conta, diz de qual conta é cada um', () => {
+    const rows = agentDefRows([def(), def({ account: '.claude-b' })], '2026-12-24', (id) => (id === '.claude-b' ? 'Trabalho' : 'Pessoal'));
+    expect(rows.map((r) => r.where)).toEqual(['Conta Pessoal', 'Conta Trabalho']);
+  });
+
+  it('resumo: total, só leitura, que editam e os que não rodaram', () => {
+    const defs = [def(), def({ name: 'b', access: 'write', usage: { runs: 3, lastDay: '2026-12-24' } }), def({ name: 'c', access: 'write' })];
+    expect(agentDefsSummary({ defs, days: 30 })).toBe('3 agentes · 1 só leitura · 2 editam arquivos · 2 não rodaram em 30 dias');
+    expect(agentDefsSummary({ defs: [defs[1]], days: 30 })).toBe('1 agente · 0 só leitura · 1 editam arquivos');
+    expect(agentAccessLabel({ access: 'read', runsCommands: false })).toBe('Só leitura');
+    expect(agentDefHead(30)[5]).toBe('Execuções (30 dias)');
+  });
+
+  it('demo: agentes fictícios, com as execuções do dia mostrado', () => {
+    const res = demoAgentDefs([{ type: 'code-reviewer', sessions: 0, subagents: 4 } as TypeDayStats], '2026-12-24');
+    expect(res.defs.map((d) => [d.name, d.usage])).toEqual([
+      ['code-reviewer', { runs: 4, lastDay: '2026-12-24' }],
+      ['docs-writer', { runs: 0 }],
+      ['test-writer', { runs: 0 }],
+    ]);
   });
 });

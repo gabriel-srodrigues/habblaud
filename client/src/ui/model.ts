@@ -1,6 +1,6 @@
 // Modelo de apresentação da UI: agrupamento salas -> agentes -> subagentes, filtros, contadores e rótulos.
 // Funções puras (sem DOM), testadas em ui/model.test.ts.
-import type { AccountInfo, Activity, AgentInfo, AgentStatus, OfficeSnapshot, RoomInfo, ShellJob, TaskItem } from '../../../shared/types';
+import type { AccountInfo, Activity, AgentInfo, AgentStatus, OfficeSnapshot, RoomInfo, SessionOrigin, ShellJob, TaskItem } from '../../../shared/types';
 import { formatElapsed, normalizeSearch } from './format';
 import { tr } from '../../../shared/i18n';
 
@@ -46,6 +46,42 @@ export function activityFallback(agent: Pick<AgentInfo, 'status' | 'waitingFor'>
 export function roleLabel(agent: Pick<AgentInfo, 'kind' | 'role'>): string {
   if (agent.kind === 'main') return agent.role || tr('Agente principal');
   return agent.role || tr('Subagente');
+}
+
+export function roleBadgeText(agent: Pick<AgentInfo, 'kind' | 'role' | 'agentType'>): string {
+  if (agent.kind === 'main') return agent.agentType ?? tr('Principal');
+  return agent.role || tr('Subagente');
+}
+
+export function originLabel(origin: SessionOrigin | undefined): string | null {
+  switch (origin) {
+    case 'background':
+      return tr('Sessão em segundo plano');
+    case 'scheduled':
+      return tr('Tarefa agendada');
+    case 'desktop':
+      return tr('App do Claude');
+    default:
+      return null;
+  }
+}
+
+export interface AgentTag {
+  icon: string;
+  label: string;
+}
+
+const ORIGIN_ICON: Partial<Record<SessionOrigin, string>> = { background: '🌙', scheduled: '🕒' };
+
+export function agentTags(agent: Pick<AgentInfo, 'origin' | 'worktree' | 'gitBranch'>): AgentTag[] {
+  const tags: AgentTag[] = [];
+  const originIcon = agent.origin ? ORIGIN_ICON[agent.origin] : undefined;
+  const origin = originLabel(agent.origin);
+  if (originIcon && origin) tags.push({ icon: originIcon, label: origin });
+  if (agent.worktree) {
+    tags.push({ icon: '🌿', label: agent.gitBranch ? tr('Worktree {0} (branch {1})', [agent.worktree, agent.gitBranch]) : tr('Worktree {0}', [agent.worktree]) });
+  }
+  return tags;
 }
 
 /** Agente ainda "presente" (não está indo embora). */
@@ -304,6 +340,30 @@ export interface AgentFilter {
   hiddenAccounts: ReadonlySet<string>;
   /** Agentes dispensados (ui/dismiss.ts), já com os subagentes deles. */
   dismissed?: ReadonlySet<string>;
+  types?: ReadonlySet<string>;
+}
+
+export interface TypeChip {
+  type: string;
+  count: number;
+  custom: boolean;
+}
+
+export function typeChips(agents: readonly Pick<AgentInfo, 'agentType' | 'customAgent' | 'status'>[], selected: ReadonlySet<string> = new Set()): TypeChip[] {
+  const chips = new Map<string, TypeChip>();
+  for (const type of selected) chips.set(type, { type, count: 0, custom: false });
+  for (const a of agents) {
+    if (!a.agentType || !isPresent(a)) continue;
+    const chip = chips.get(a.agentType) ?? { type: a.agentType, count: 0, custom: false };
+    chip.count++;
+    if (a.customAgent) chip.custom = true;
+    chips.set(a.agentType, chip);
+  }
+  return [...chips.values()].sort((a, b) => Number(b.custom) - Number(a.custom) || b.count - a.count || a.type.localeCompare(b.type));
+}
+
+export function matchesTypes(agent: Pick<AgentInfo, 'agentType'>, types: ReadonlySet<string> | undefined): boolean {
+  return !types?.size || (!!agent.agentType && types.has(agent.agentType));
 }
 
 export interface AgentNode {
@@ -341,6 +401,8 @@ export function matchesQuery(agent: AgentInfo, room: RoomInfo | undefined, accou
       agent.name,
       agent.codexProfileName ?? '',
       roleLabel(agent),
+      agent.agentType ?? '',
+      agent.worktree ?? '',
       agent.title ?? '',
       room?.name ?? '',
       room?.path ?? '',
@@ -369,8 +431,9 @@ export function groupRooms(snap: Pick<OfficeSnapshot, 'rooms' | 'agents' | 'acco
   const query = filter?.query.trim() ?? '';
   const hidden = filter?.hiddenAccounts ?? new Set<string>();
   const dismissed = filter?.dismissed ?? new Set<string>();
+  const types = filter?.types;
   // Dispensar também filtra: a sala em que todos foram dispensados sai da lista, como sai do escritório.
-  const filtering = query.length > 0 || hidden.size > 0 || dismissed.size > 0;
+  const filtering = query.length > 0 || hidden.size > 0 || dismissed.size > 0 || !!types?.size;
 
   const byRoom = new Map<string, AgentInfo[]>();
   for (const a of snap.agents) {
@@ -383,7 +446,7 @@ export function groupRooms(snap: Pick<OfficeSnapshot, 'rooms' | 'agents' | 'acco
   for (const room of [...snap.rooms].sort((a, b) => a.slot - b.slot)) {
     // Dispensado não entra nem na lista nem nas contagens da sala: para esta página ele não está aqui.
     const agents = (byRoom.get(room.id) ?? []).filter((a) => !dismissed.has(a.id)).sort(byArrival);
-    const visible = (a: AgentInfo) => !hidden.has(a.account) && matchesQuery(a, room, accounts.get(a.account), query);
+    const visible = (a: AgentInfo) => !hidden.has(a.account) && matchesTypes(a, types) && matchesQuery(a, room, accounts.get(a.account), query);
     const ids = new Set(agents.map((a) => a.id));
     const subsOf = new Map<string, AgentInfo[]>();
     const top: AgentInfo[] = [];

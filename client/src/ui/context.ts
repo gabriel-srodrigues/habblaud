@@ -46,6 +46,9 @@ export interface UiContext {
   dismissAgent(id: string): void;
   /** Traz de volta todos os dispensados. */
   restoreDismissed(): void;
+  readonly typeFilter: ReadonlySet<string>;
+  toggleTypeFilter(type: string): void;
+  clearTypeFilter(): void;
   /** Relógio do servidor (corrige a diferença entre o relógio local e o do servidor). */
   now(): number;
   account(id: string): AccountInfo | undefined;

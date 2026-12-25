@@ -289,6 +289,16 @@ describe('ClaudeWatcher', () => {
     expect(c.agent('sess-a:f1')).toBeUndefined();
   });
 
+  it('subagente de agente cadastrado: leva o tipo e a marca; o embutido, só o tipo', () => {
+    bootWithSession();
+    c.subFile('sess-a', 'd1', { agentType: 'backend-developer', isBuiltIn: false, description: 'Criar endpoint', requestShape: 'background' }, [L.prompt('Crie o endpoint', { agentId: 'd1' })]);
+    c.subFile('sess-a', 'e1', { agentType: 'Explore', isBuiltIn: true, description: 'Mapear', requestShape: 'foreground' }, [L.prompt('Mapeie', { agentId: 'e1' })]);
+    c.poll();
+    expect(c.agent('sess-a:d1')).toMatchObject({ role: 'backend-developer', agentType: 'backend-developer', customAgent: true });
+    expect(c.agent('sess-a:e1')).toMatchObject({ role: 'Explore', agentType: 'Explore' });
+    expect(c.agent('sess-a:e1')!.customAgent).toBeUndefined();
+  });
+
   it('subagente em segundo plano: o lançamento não conclui; a notificação sim', () => {
     bootWithSession();
     appendLines(c.transcript('sess-a'), [

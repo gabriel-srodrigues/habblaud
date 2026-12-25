@@ -13,7 +13,7 @@
 // Só entram os campos que o mundo e a interface usam para desenhar, com os resumos de atividade já
 // mascarados (a mesma exposição do /api/snapshot): nada de detalhe de comando, tarefa ou transcript.
 import type { AppearanceParts } from './appearance';
-import type { AccountInfo, AccountUsage, Activity, ActivityKind, AgentInfo, AgentKind, AgentStatus, OfficeSnapshot, Provider, RoomInfo, ShellJob } from './types';
+import type { AccountInfo, AccountUsage, Activity, ActivityKind, AgentInfo, AgentKind, AgentStatus, OfficeSnapshot, Provider, RoomInfo, SessionOrigin, ShellJob } from './types';
 
 export const TIMELINE_VERSION = 1;
 
@@ -59,6 +59,10 @@ export interface TimelineAgent {
   /** Peças do personagem editado (ver AgentInfo.parts). */
   parts?: AppearanceParts;
   background?: true;
+  agentType?: string;
+  customAgent?: true;
+  origin?: SessionOrigin;
+  worktree?: string;
   title?: string;
   shells?: TimelineShell[];
   /** Agente do modo demonstração (id com prefixo "demo:"): o player pode escondê-lo. */
@@ -201,6 +205,10 @@ export function compactAgent(a: AgentInfo, demo = false): TimelineAgent {
   if (a.waitingFor) out.waitingFor = a.waitingFor;
   if (a.activity) out.activity = compactActivity(a.activity);
   if (a.background) out.background = true;
+  if (a.agentType) out.agentType = clip(a.agentType, MAX_TITLE);
+  if (a.customAgent) out.customAgent = true;
+  if (a.origin) out.origin = a.origin;
+  if (a.worktree) out.worktree = clip(a.worktree, MAX_TITLE);
   if (a.parts && Object.keys(a.parts).length) out.parts = { ...a.parts };
   if (a.title) out.title = clip(a.title, MAX_TITLE);
   if (a.shells?.length) out.shells = a.shells.map(compactShell);
@@ -432,6 +440,10 @@ export function toAgentInfo(t: TimelineAgent, recent: Activity[] = []): AgentInf
   if (activity) a.activity = activity;
   if (t.shells?.length) a.shells = t.shells.map((j) => ({ ...j }));
   if (t.background) a.background = true;
+  if (t.agentType) a.agentType = t.agentType;
+  if (t.customAgent) a.customAgent = true;
+  if (t.origin) a.origin = t.origin;
+  if (t.worktree) a.worktree = t.worktree;
   if (t.parts) a.parts = { ...t.parts };
   return a;
 }

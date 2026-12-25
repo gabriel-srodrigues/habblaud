@@ -9,6 +9,7 @@ import {
   CODEX_MOUNTED_FILES,
   CODEX_MOUNTED_SUBDIRS,
   codexAccountsPayload,
+  agentDefsDisabled,
   codexDisabled,
   copyVolumeArgs,
   type DockerState,
@@ -79,6 +80,19 @@ describe('docker-up', () => {
     ]);
   });
 
+  it('monta agents/ da conta quando existe; HABBLAUD_AGENT_DEFS=0 tira; conta sem projects nem sessions continua de fora', () => {
+    const dirs = ['/Users/fulano/.claude', '/Users/fulano/.claude-vazia'];
+    const exists = new Set(['/Users/fulano/.claude/sessions', '/Users/fulano/.claude/agents', '/Users/fulano/.claude-vazia/agents']);
+    const resolve = (p: string) => (exists.has(slash(p)) ? slash(p) : undefined);
+    const accounts = [acc('.claude'), acc('.claude-vazia')];
+    expect(planMounts(dirs, accounts, resolve).map((m) => m.binds.map((b) => b.target))).toEqual([['/claude/.claude/sessions', '/claude/.claude/agents']]);
+    expect(planMounts(dirs, accounts, resolve, { agentDefs: false }).map((m) => m.binds.map((b) => b.target))).toEqual([['/claude/.claude/sessions']]);
+    expect(agentDefsDisabled({ HABBLAUD_AGENT_DEFS: '0' })).toBe(true);
+    expect(agentDefsDisabled({}, 'HABBLAUD_AGENT_DEFS=off\n')).toBe(true);
+    expect(agentDefsDisabled({ HABBLAUD_AGENT_DEFS: '1' }, 'HABBLAUD_AGENT_DEFS=0\n')).toBe(false);
+    expect(agentDefsDisabled({})).toBe(false);
+  });
+
   it('cache de uso: só data e percentuais/reinícios das janelas exibidas', () => {
     expect(sanitizeCachedUsage(null)).toBeUndefined();
     expect(
@@ -96,10 +110,11 @@ describe('docker-up', () => {
     expect(yml).toContain('source: "/Users/fu$$lano/.claude/projects"');
     expect(yml).toContain('HABBLAUD_USAGE_DIR: "/usage"');
     expect(yml).toContain('source: "/Users/fulano/.habblaud/usage"\n        target: "/usage"\n        read_only: true');
+    expect(yml).toContain('source: "/Users/fu$$lano/.claude/agents"\n        target: "/claude/.claude/agents"\n        read_only: true');
     const binds = yml.split('- type: bind').length - 1;
-    expect(binds).toBe(3);
-    expect(yml.match(/read_only: true/g)).toHaveLength(3);
-    expect(yml.match(/create_host_path: false/g)).toHaveLength(3);
+    expect(binds).toBe(4);
+    expect(yml.match(/read_only: true/g)).toHaveLength(4);
+    expect(yml.match(/create_host_path: false/g)).toHaveLength(4);
     // Payload das contas: sem cache vazio, sem campos que não existem.
     expect(accountsPayload(mounts)).toEqual([{ id: '.claude', configDir: '/Users/fulano/.claude', mountDir: '/claude/.claude', short: 'C', name: 'Conta C', color: '#000000', email: 'a@b.c' }]);
     // Sem a pasta do statusline: nada de /usage.
@@ -127,7 +142,7 @@ describe('docker-up', () => {
     const yml = renderOverride(claude, new Date(0), undefined, undefined, codex);
     expect(yml).toContain('HABBLAUD_CODEX_DIRS: "/codex/.codex"');
     expect(yml).toContain(`source: "/real${host}/thread-writer-locks"\n        target: "/codex/.codex/thread-writer-locks"\n        read_only: true`);
-    expect(yml.match(/read_only: true/g)).toHaveLength(4);
+    expect(yml.match(/read_only: true/g)).toHaveLength(5);
     for (const secret of ['auth.json', 'config.toml', 'history.jsonl', 'shell_snapshots', 'sqlite', 'logs_']) expect(yml).not.toContain(secret);
     const accounts = JSON.parse(JSON.parse(/HABBLAUD_ACCOUNTS: (".*")/.exec(yml)![1]) as string) as Array<Record<string, unknown>>;
     expect(accounts.map((a) => [a.id, a.provider, a.configDir])).toEqual([

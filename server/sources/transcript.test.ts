@@ -15,6 +15,7 @@ import {
   postCompactTokens,
   scanPrefix,
   titleOf,
+  envelopeBody,
   type LineResult,
   type TranscriptState,
 } from './transcript';
@@ -230,6 +231,34 @@ describe('parseLine — contexto atual', () => {
 });
 
 describe('parseLine — títulos, tarefas e números', () => {
+  it('envelope de máquina não vira título; o texto de dentro vira a atividade', () => {
+    const s = createTranscriptState();
+    feed(s, [L.prompt('Arruma o carrinho')]);
+    const out = feed(s, [L.prompt('<relay from="coordinator" session="session_1" reason="spawn">\n  Revise o PR 12\n</relay>')]);
+    expect(titleOf(s)).toBe('Arruma o carrinho');
+    expect(out.flatMap((r) => r.activities.map((a) => a.activity.detail))).toEqual(['Revise o PR 12']);
+    expect(s.scheduledTask).toBeUndefined();
+  });
+
+  it('tarefa agendada: o título leva o nome dela e a sessão fica marcada', () => {
+    const s = createTranscriptState();
+    feed(s, [L.prompt('<scheduled-task name="resumo-do-board" file="/x/SKILL.md">\nResuma o board da semana.\n</scheduled-task>')]);
+    expect(titleOf(s)).toBe('Tarefa agendada: resumo-do-board');
+    expect(s.scheduledTask).toBe('resumo-do-board');
+  });
+
+  it('envelopeBody: tira a abertura e o fecho da etiqueta; texto comum não é envelope', () => {
+    expect(envelopeBody('<wake reason="mention">\n  oi\n</wake>\n')).toBe('oi');
+    expect(envelopeBody('<relay from="x">sem fecho')).toBe('sem fecho');
+    expect(envelopeBody('Compare a < b e c > d')).toBeUndefined();
+  });
+
+  it('cwd: guarda a pasta mais recente das linhas', () => {
+    const s = createTranscriptState();
+    feed(s, [L.raw('user', { cwd: '/p/app', message: { role: 'user', content: 'oi' } }), L.raw('user', { cwd: '/p/app/.claude/worktrees/pix', message: { role: 'user', content: 'segue' } })]);
+    expect(s.cwd).toBe('/p/app/.claude/worktrees/pix');
+  });
+
   it('título: custom-title > agent-name > ai-title > último prompt', () => {
     const s = createTranscriptState();
     feed(s, [L.prompt('Faz a página de checkout com resumo')]);

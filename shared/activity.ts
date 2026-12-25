@@ -983,6 +983,11 @@ export function codexApprovalReason(tool: string, network = false): string {
 }
 
 /** Traduz o `waitingFor` do registro de sessões do Claude Code. */
+export function waitsForPermission(agent: { waitingFor?: string; permission?: { questions?: unknown[] } }): boolean {
+  if (agent.permission) return !agent.permission.questions?.length;
+  return agent.waitingFor === tr('aprovar uma permissão');
+}
+
 export function describeWaitingFor(raw: string | undefined): string {
   if (!raw) return tr('responder no terminal');
   const r = raw.toLowerCase();

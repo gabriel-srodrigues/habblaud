@@ -13,6 +13,11 @@ import {
   matchesQuery,
   mergeHistory,
   roleLabel,
+  typeChips,
+  matchesTypes,
+  roleBadgeText,
+  agentTags,
+  originLabel,
   SHELL_STAGES,
   shellBoxText,
   shellDoneKind,
@@ -216,6 +221,69 @@ describe('utilidades', () => {
     expect(matchesQuery(a, rooms[1], accounts[0], 'marina loja')).toBe(false);
     expect(matchesQuery(a, rooms[1], accounts[0], '   ')).toBe(true);
   });
+  it('roleBadgeText: o principal mostra o agente da sessão; o subagente, o tipo', () => {
+    expect(roleBadgeText({ kind: 'main', role: 'Agente frinus', agentType: 'frinus' })).toBe('frinus');
+    expect(roleBadgeText({ kind: 'main', role: 'Agente principal' })).toBe('Principal');
+    expect(roleBadgeText({ kind: 'sub', role: 'backend-developer', agentType: 'backend-developer' })).toBe('backend-developer');
+    expect(roleBadgeText({ kind: 'sub', role: '' })).toBe('Subagente');
+  });
+
+  it('agentTags: segundo plano, agendada e worktree viram marcas; app e terminal não', () => {
+    expect(agentTags({})).toEqual([]);
+    expect(agentTags({ origin: 'desktop' })).toEqual([]);
+    expect(agentTags({ origin: 'background' })).toEqual([{ icon: '🌙', label: 'Sessão em segundo plano' }]);
+    expect(agentTags({ origin: 'scheduled', worktree: 'agent-a1', gitBranch: 'wt-a1' })).toEqual([
+      { icon: '🕒', label: 'Tarefa agendada' },
+      { icon: '🌿', label: 'Worktree agent-a1 (branch wt-a1)' },
+    ]);
+    expect(agentTags({ worktree: 'pix' })).toEqual([{ icon: '🌿', label: 'Worktree pix' }]);
+    expect(originLabel('desktop')).toBe('App do Claude');
+    expect(originLabel(undefined)).toBeNull();
+  });
+
+  it('a busca encontra pelo tipo do agente e pelo worktree', () => {
+    const dev = agent({ id: 's:dev', roomId: 'r', kind: 'sub', role: 'x', agentType: 'backend-developer', worktree: 'agent-a1' });
+    expect(matchesQuery(dev, undefined, undefined, 'backend-dev')).toBe(true);
+    expect(matchesQuery(dev, undefined, undefined, 'agent-a1')).toBe(true);
+    expect(matchesQuery(dev, undefined, undefined, 'frontend')).toBe(false);
+  });
+
+  it('typeChips: tipos presentes com contagem, cadastrados primeiro; o selecionado continua mesmo sem ninguém', () => {
+    const list = [
+      agent({ id: 's:1', roomId: 'r', kind: 'sub', agentType: 'Explore' }),
+      agent({ id: 's:2', roomId: 'r', kind: 'sub', agentType: 'Explore' }),
+      agent({ id: 's:3', roomId: 'r', kind: 'sub', agentType: 'backend-developer', customAgent: true }),
+      agent({ id: 's:4', roomId: 'r', kind: 'sub', agentType: 'saindo', status: 'offline' }),
+      agent({ id: 'm:1', roomId: 'r' }),
+    ];
+    expect(typeChips(list)).toEqual([
+      { type: 'backend-developer', count: 1, custom: true },
+      { type: 'Explore', count: 2, custom: false },
+    ]);
+    expect(typeChips([], new Set(['Explore']))).toEqual([{ type: 'Explore', count: 0, custom: false }]);
+  });
+
+  it('groupRooms com filtro de tipo: fica o subagente do tipo, com o principal dele; a sala sem ninguém do tipo sai', () => {
+    const snap = {
+      rooms: [
+        { id: 'r1', name: 'loja', path: '/p/loja', slot: 0, seed: 1, createdAt: 0 },
+        { id: 'r2', name: 'api', path: '/p/api', slot: 1, seed: 2, createdAt: 0 },
+      ] as RoomInfo[],
+      accounts: [],
+      agents: [
+        agent({ id: 'm1', roomId: 'r1' }),
+        agent({ id: 's1', roomId: 'r1', kind: 'sub', parentId: 'm1', agentType: 'backend-developer' }),
+        agent({ id: 's2', roomId: 'r1', kind: 'sub', parentId: 'm1', agentType: 'Explore' }),
+        agent({ id: 'm2', roomId: 'r2' }),
+      ],
+    };
+    const groups = groupRooms(snap, { query: '', hiddenAccounts: new Set(), types: new Set(['backend-developer']) });
+    expect(groups.map((g) => g.room.id)).toEqual(['r1']);
+    expect(groups[0].nodes.map((n) => [n.agent.id, n.subs.map((s) => s.id), n.subTotal])).toEqual([['m1', ['s1'], 2]]);
+    expect(matchesTypes({ agentType: 'Explore' }, new Set())).toBe(true);
+    expect(matchesTypes({}, new Set(['Explore']))).toBe(false);
+  });
+
   it('roleLabel', () => {
     expect(roleLabel({ kind: 'main', role: 'Agente principal' })).toBe('Agente principal');
     expect(roleLabel({ kind: 'sub', role: '' })).toBe('Subagente');

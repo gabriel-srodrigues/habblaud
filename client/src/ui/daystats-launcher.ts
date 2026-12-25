@@ -31,7 +31,7 @@ export class DayLauncher implements UiComponent {
     else
       void this.load()
         .then((p) => p.open())
-        .catch(() => this.ctx.announce(tr('Não foi possível abrir o painel Meu dia.')));
+        .catch(() => this.ctx.loadFailed(tr('Não foi possível abrir o painel Meu dia.')));
   }
 
   render(): void {

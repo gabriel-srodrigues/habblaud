@@ -12,6 +12,7 @@ export class UpdateBanner {
   private text: HTMLElement;
   private timer: ReturnType<typeof setInterval> | null = null;
   private left = RELOAD_IN_S;
+  private failure = false;
 
   constructor(store: OfficeStore, private reload: () => void = () => location.reload()) {
     this.text = h('span');
@@ -28,7 +29,15 @@ export class UpdateBanner {
     store.on('update', () => this.start());
   }
 
+  failed(text: string): void {
+    if (this.timer) return;
+    this.failure = true;
+    setText(this.text, tr('{0} Recarregue a página para tentar de novo.', [text]));
+    setHidden(this.el, false);
+  }
+
   private start(): void {
+    this.failure = false;
     setHidden(this.el, false);
     this.tick();
     this.timer = setInterval(() => this.tick(), 1_000);
@@ -46,6 +55,11 @@ export class UpdateBanner {
 
   private postpone(): void {
     this.stop();
+    if (this.failure) {
+      this.failure = false;
+      setHidden(this.el, true);
+      return;
+    }
     setText(this.text, tr('O Habblaud foi atualizado. Recarregue a página quando quiser.'));
   }
 

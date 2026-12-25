@@ -263,7 +263,7 @@ export class PtyPanel implements UiComponent, PtyControl {
         pane.refit(true);
         pane.focus();
       });
-    });
+    }).catch(() => this.ctx.loadFailed(tr('Não foi possível abrir o terminal.')));
     this.ctx.invalidate();
   }
 
@@ -282,6 +282,7 @@ export class PtyPanel implements UiComponent, PtyControl {
       this.screen.append(this.pane.el);
       return this.pane;
     });
+    this.loading.catch(() => (this.loading = null));
     return this.loading;
   }
 }

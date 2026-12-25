@@ -27,7 +27,7 @@ export class TimelapseLauncher implements UiComponent {
     else
       void this.load()
         .then((p) => p.toggle())
-        .catch(() => this.ctx.announce(tr('Não foi possível abrir o timelapse.')));
+        .catch(() => this.ctx.loadFailed(tr('Não foi possível abrir o timelapse.')));
   }
 
   close(): void {

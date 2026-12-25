@@ -95,6 +95,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   let help: HelpDialog;
   let area: FreeArea;
   let timelapse: TimelapseLauncher;
+  let update: UpdateBanner;
   /** A seleção em curso partiu da UI (lista, feed, aviso...), não de um clique no canvas. */
   let uiSelecting = false;
   /** Botão Mundo e a ida e volta da cidade (só quando app.ts monta a cena). */
@@ -195,6 +196,9 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
     announce(text) {
       live.textContent = '';
       requestAnimationFrame(() => (live.textContent = text));
+    },
+    loadFailed(text) {
+      update.failed(text);
     },
     focusSearch() {
       if (!panels.sidebar) ctx.togglePanel('sidebar', true);
@@ -333,7 +337,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   world.onRoomContextMenu?.((id, at) => renamer.open(id, at));
   const empty = new EmptyState(ctx);
   const banner = new ConnectionBanner(ctx);
-  const update = new UpdateBanner(store);
+  update = new UpdateBanner(store);
   const tip = new HoverTip(ctx);
   const splash = new Splash(ctx);
   timelapse = new TimelapseLauncher(ctx, (p) => {

@@ -98,7 +98,10 @@ export class WorldDialog implements UiComponent, WorldThemeLink {
           g.show(screen);
           this.ctx.invalidate();
         })
-        .catch(() => this.ctx.announce(tr('Não foi possível abrir o Habblaud World.')));
+        .catch(() => {
+          this.close();
+          this.ctx.loadFailed(tr('Não foi possível abrir o Habblaud World.'));
+        });
     if (this.el.open) return;
     this.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (typeof this.el.showModal === 'function') this.el.showModal();

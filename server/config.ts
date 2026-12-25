@@ -51,6 +51,7 @@ export interface ServerConfig {
   /** Repositório no GitHub ("dono/nome", do campo `repository` do package.json) onde saem as versões novas. */
   repo?: string;
   agentDefs: boolean;
+  adrDir?: string;
   /** Consulta o GitHub atrás de versão nova (server/updates/checker.ts); HABBLAUD_UPDATE_CHECK=0 desliga. */
   updateCheck: boolean;
   /** Observa as sessões do Codex (sources/codex/); HABBLAUD_CODEX=0 desliga. */
@@ -331,6 +332,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     version: pkg.version,
     repo: pkg.repo,
     agentDefs: !env.HABBLAUD_AGENT_DEFS?.trim() || isTruthy(env.HABBLAUD_AGENT_DEFS),
+    adrDir: env.HABBLAUD_ADR_DIR?.trim() ? resolve(env.HABBLAUD_ADR_DIR.trim()) : undefined,
     updateCheck: !env.HABBLAUD_UPDATE_CHECK?.trim() || isTruthy(env.HABBLAUD_UPDATE_CHECK),
     codex: !env.HABBLAUD_CODEX?.trim() || isTruthy(env.HABBLAUD_CODEX),
     grok: !env.HABBLAUD_GROK?.trim() || isTruthy(env.HABBLAUD_GROK),

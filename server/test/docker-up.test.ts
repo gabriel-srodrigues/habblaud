@@ -9,6 +9,7 @@ import {
   CODEX_MOUNTED_FILES,
   CODEX_MOUNTED_SUBDIRS,
   codexAccountsPayload,
+  adrDirOf,
   agentDefsDisabled,
   codexDisabled,
   copyVolumeArgs,
@@ -120,6 +121,16 @@ describe('docker-up', () => {
     // Sem a pasta do statusline: nada de /usage.
     expect(renderOverride(mounts)).not.toContain('/usage');
     expect(yamlString('a"b$c')).toBe('"a\\"b$$c"');
+  });
+
+  it('ADRs: só com HABBLAUD_ADR_DIR, do ambiente ou do .env, com ~ expandido; a pasta entra somente leitura em /adrs', () => {
+    expect(adrDirOf({}, '', '/Users/fulano')).toBeUndefined();
+    expect(adrDirOf({ HABBLAUD_ADR_DIR: '~/dev/ADR' }, '', '/Users/fulano')).toBe('/Users/fulano/dev/ADR');
+    expect(adrDirOf({}, 'HABBLAUD_ADR_DIR=/srv/adr\n', '/Users/fulano')).toBe('/srv/adr');
+    const yml = renderOverride([], new Date(0), undefined, undefined, [], undefined, [], undefined, undefined, '/Users/fulano/dev/ADR');
+    expect(yml).toContain('HABBLAUD_ADR_DIR: "/adrs"');
+    expect(yml).toContain('source: "/Users/fulano/dev/ADR"\n        target: "/adrs"\n        read_only: true');
+    expect(renderOverride([], new Date(0))).not.toContain('/adrs');
   });
 
   it('Codex: monta SÓ sessions/, archived_sessions/ e thread-writer-locks/ (somente leitura) e passa as contas com a pasta do host', () => {

@@ -43,6 +43,11 @@ do meio (0.**3**.0).
   ferramentas, modelo, effort e os demais) e o prompt, somente leitura. A lista continua usando só o cabeçalho: o
   prompt é lido apenas quando você abre a configuração, nunca pelo acesso remoto, e não vai ao Habblaud World. A rota
   é `GET /api/agent-defs/detail`.
+- **Janela ADRs.** Com `HABBLAUD_ADR_DIR` apontando para a pasta das suas ADRs (arquivos `.md`), a barra superior
+  ganha o botão **ADRs**: uma janela somente leitura com a lista dos documentos (os anexos logo abaixo da ADR a que
+  pertencem) e o texto formatado do que você escolher. Sem a variável, o botão não aparece. No Docker, o
+  `npm run docker:up` monta a pasta somente leitura em `/adrs`. Os documentos não saem pelo acesso remoto nem vão ao
+  Habblaud World. As rotas são `GET /api/adrs` e `GET /api/adrs/doc`.
 - **Caixa de pedidos para responder.** Quando há pedido de permissão ou pergunta aberta, a barra superior ganha um
   botão com a contagem (vermelha se algum é de risco alto). Ele abre a lista de todos os pedidos de todas as salas, do
   mais antigo ao mais recente: quem pediu, o tipo do agente, quem chamou o subagente e a tarefa dele, a sala, há quanto

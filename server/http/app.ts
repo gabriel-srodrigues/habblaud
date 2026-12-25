@@ -8,6 +8,7 @@ import { type CodexHookAuth, handleCodexEvent, handleCodexUsage, verifyHookCall 
 import { createProofChecker } from '../codex/key';
 import { handleExternalEvent } from '../external/http';
 import type { DayStatsService } from '../history/daystats';
+import { ADR_DOC_URL, ADRS_URL, type AdrDocResponse, type AdrListResponse } from '../../shared/adrs';
 import { AGENT_DEF_DETAIL_URL, type AgentDefinitionDetail, type AgentDefsResponse, type AgentScope } from '../../shared/agentdefs';
 import type { Office } from '../model/office';
 import type { CodexLive } from '../sources/codex/live';
@@ -101,6 +102,7 @@ export interface ApiDeps {
   stats?: DayStatsService;
   agentDefs?: () => AgentDefsResponse;
   agentDefDetail?: (scope: AgentScope, owner: string, name: string) => AgentDefinitionDetail | null;
+  adrs?: { list: () => AdrListResponse; read: (id: string) => AdrDocResponse | null };
   /** Verificação de versão nova no GitHub (GET /api/updates, POST /api/updates/check; updates/checker.ts). */
   updates?: {
     status(): UpdateStatus;
@@ -754,6 +756,19 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
         const detail = deps.agentDefDetail(scope, url.searchParams.get('owner') ?? '', name);
         if (detail) sendJson(res, 200, detail);
         else sendJson(res, 404, { error: tr('agente não encontrado') });
+      }
+      return true;
+    }
+    if (path === ADRS_URL || path === ADR_DOC_URL) {
+      const id = url.searchParams.get('id');
+      if (!isRead) methodNotAllowed(res, 'GET');
+      else if (isRemote(req)) sendJson(res, 403, { error: tr('não liberado no acesso remoto (veja HABBLAUD_REMOTE_ALLOW)') });
+      else if (path === ADRS_URL) sendJson(res, 200, deps.adrs?.list() ?? { configured: false, docs: [] });
+      else if (!id) sendJson(res, 400, { error: tr('esperado id') });
+      else {
+        const doc = deps.adrs?.read(id);
+        if (doc) sendJson(res, 200, doc);
+        else sendJson(res, 404, { error: tr('documento não encontrado') });
       }
       return true;
     }

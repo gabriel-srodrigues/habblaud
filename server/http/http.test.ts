@@ -185,6 +185,23 @@ describe('API HTTP', () => {
     }
   });
 
+  it('GET /api/adrs e /api/adrs/doc: sem pasta diz que não está configurado; com ela lista e devolve o documento; só leitura', async () => {
+    expect(await (await fetch(`${env.base}/api/adrs`)).json()).toEqual({ configured: false, docs: [] });
+    expect((await fetch(`${env.base}/api/adrs/doc?id=x`)).status).toBe(404);
+    const doc = { id: 'SLF-001 - Erros', title: 'SLF/001 - Erros', annex: false };
+    const other = await start({ adrs: { list: () => ({ configured: true, docs: [doc] }), read: (id) => (id === doc.id ? { ...doc, text: '# SLF/001', truncated: false } : null) } });
+    try {
+      expect(await (await fetch(`${other.base}/api/adrs`)).json()).toEqual({ configured: true, docs: [doc] });
+      expect(await (await fetch(`${other.base}/api/adrs/doc?id=${encodeURIComponent(doc.id)}`)).json()).toEqual({ ...doc, text: '# SLF/001', truncated: false });
+      expect((await fetch(`${other.base}/api/adrs/doc?id=outro`)).status).toBe(404);
+      expect((await fetch(`${other.base}/api/adrs/doc`)).status).toBe(400);
+      expect((await fetch(`${other.base}/api/adrs`, { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status).toBe(405);
+    } finally {
+      await other.close();
+      other.cleanup();
+    }
+  });
+
   it('com verificador: GET devolve o status e o POST pede uma verificação manual', async () => {
     const status: UpdateStatus = { state: 'ok', repo: 'dono/nome', checkedAt: 1, latest: '10.0.0', url: 'https://github.com/dono/nome/releases/tag/v10.0.0', available: true };
     const calls: { manual?: boolean }[] = [];
